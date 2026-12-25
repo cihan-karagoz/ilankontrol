@@ -1,0 +1,1080 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="theme-color" content="#10b981" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="İlanKontrol" />
+  <title>İlanKontrol — İndirme Merkezi (Android · Windows · iOS)</title>
+  <meta name="description" content="İlanKontrol uygulamasını Android (.apk), Windows (.zip) ve iOS (.ipa / PWA) için GitHub Releases üzerinden doğrudan indirin." />
+  <style>
+    :root {
+      --bg: #050507;
+      --surface: #0c0c10;
+      --surface-2: #14141b;
+      --border: #23232f;
+      --text: #f4f4f5;
+      --muted: #a1a1aa;
+      --dim: #71717a;
+      --emerald: #10b981;
+      --cyan: #06b6d4;
+      --purple: #a855f7;
+      --amber: #f59e0b;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.55;
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      overflow-x: hidden;
+    }
+
+    a { color: inherit; text-decoration: none; }
+
+    .container {
+      width: 100%;
+      max-width: 1120px;
+      margin: 0 auto;
+      padding: 0 20px;
+    }
+
+    /* Header */
+    header {
+      position: sticky;
+      top: 0;
+      z-index: 40;
+      backdrop-filter: blur(14px);
+      background: rgba(5, 5, 7, 0.82);
+      border-bottom: 1px solid var(--border);
+    }
+
+    .nav {
+      height: 66px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 11px;
+      font-weight: 800;
+      font-size: 18px;
+      letter-spacing: -0.02em;
+    }
+
+    .brand-icon {
+      width: 38px;
+      height: 38px;
+      border-radius: 11px;
+      background: linear-gradient(135deg, var(--emerald), var(--cyan));
+      display: grid;
+      place-items: center;
+      box-shadow: 0 8px 24px rgba(16, 185, 129, 0.25);
+      flex-shrink: 0;
+    }
+
+    .nav-actions {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .btn-ghost {
+      padding: 8px 13px;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--muted);
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      transition: all 0.2s ease;
+    }
+
+    .btn-ghost:hover {
+      color: #fff;
+      border-color: #3f3f52;
+      background: var(--surface-2);
+    }
+
+    /* Hero */
+    .hero {
+      position: relative;
+      padding: 58px 0 38px;
+      text-align: center;
+    }
+
+    .hero-glow {
+      position: absolute;
+      top: -20px;
+      left: 50%;
+      transform: translateX(-50%);
+      width: 680px;
+      max-width: 95vw;
+      height: 260px;
+      background: radial-gradient(ellipse at center, rgba(16, 185, 129, 0.16), transparent 70%);
+      pointer-events: none;
+      z-index: 0;
+    }
+
+    .hero-inner {
+      position: relative;
+      z-index: 1;
+      max-width: 760px;
+      margin: 0 auto;
+    }
+
+    .pill {
+      display: inline-flex;
+      align-items: center;
+      flex-wrap: wrap;
+      justify-content: center;
+      gap: 8px;
+      padding: 6px 14px;
+      border-radius: 999px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      font-size: 12px;
+      color: var(--muted);
+      margin-bottom: 20px;
+    }
+
+    .dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: var(--emerald);
+      box-shadow: 0 0 10px var(--emerald);
+    }
+
+    .version-chip {
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 11px;
+      font-weight: 700;
+      color: #6ee7b7;
+      background: rgba(16, 185, 129, 0.14);
+      padding: 2px 8px;
+      border-radius: 999px;
+    }
+
+    h1 {
+      font-size: clamp(30px, 5vw, 52px);
+      font-weight: 900;
+      letter-spacing: -0.03em;
+      line-height: 1.12;
+      margin-bottom: 16px;
+    }
+
+    .gradient-text {
+      background: linear-gradient(90deg, #34d399, #2dd4bf, #22d3ee);
+      -webkit-background-clip: text;
+      background-clip: text;
+      color: transparent;
+    }
+
+    .subtitle {
+      color: var(--muted);
+      font-size: 15px;
+      max-width: 600px;
+      margin: 0 auto 22px;
+    }
+
+    .repo-bar {
+      display: inline-flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      margin-bottom: 12px;
+    }
+
+    .repo-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      padding: 7px 12px;
+      border-radius: 10px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 12px;
+      color: #d4d4d8;
+    }
+
+    .notice {
+      max-width: 660px;
+      margin: 12px auto 0;
+      padding: 11px 14px;
+      border-radius: 12px;
+      background: rgba(245, 158, 11, 0.1);
+      border: 1px solid rgba(245, 158, 11, 0.3);
+      color: #fde68a;
+      font-size: 12px;
+      display: none;
+    }
+
+    .notice.show { display: block; }
+
+    /* Repo Editor */
+    .repo-editor {
+      display: none;
+      max-width: 460px;
+      margin: 14px auto 0;
+      padding: 12px;
+      border-radius: 14px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      gap: 8px;
+    }
+
+    .repo-editor.show { display: flex; flex-wrap: wrap; }
+
+    .repo-editor input {
+      flex: 1;
+      min-width: 210px;
+      padding: 9px 12px;
+      border-radius: 10px;
+      border: 1px solid #323244;
+      background: var(--surface-2);
+      color: #fff;
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 12px;
+      outline: none;
+    }
+
+    .repo-editor input:focus { border-color: var(--emerald); }
+
+    .repo-editor button {
+      padding: 9px 16px;
+      border-radius: 10px;
+      border: none;
+      background: var(--emerald);
+      color: #050507;
+      font-weight: 800;
+      font-size: 12px;
+      cursor: pointer;
+    }
+
+    /* Cards Grid */
+    .cards {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 20px;
+      padding: 12px 0 48px;
+    }
+
+    @media (max-width: 920px) {
+      .cards { grid-template-columns: 1fr; max-width: 500px; margin: 0 auto; }
+    }
+
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 22px;
+      padding: 26px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      gap: 22px;
+      transition: transform 0.2s ease, border-color 0.2s ease, box-shadow 0.2s ease;
+    }
+
+    .card:hover {
+      transform: translateY(-3px);
+      border-color: #363649;
+    }
+
+    .card.recommended-android {
+      border-color: rgba(16, 185, 129, 0.7);
+      box-shadow: 0 18px 46px rgba(16, 185, 129, 0.14);
+    }
+    .card.recommended-windows {
+      border-color: rgba(6, 182, 212, 0.7);
+      box-shadow: 0 18px 46px rgba(6, 182, 212, 0.14);
+    }
+    .card.recommended-ios {
+      border-color: rgba(168, 85, 247, 0.7);
+      box-shadow: 0 18px 46px rgba(168, 85, 247, 0.14);
+    }
+
+    .card-top {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      margin-bottom: 14px;
+    }
+
+    .platform-icon {
+      width: 48px;
+      height: 48px;
+      border-radius: 14px;
+      display: grid;
+      place-items: center;
+      border: 1px solid transparent;
+    }
+
+    .icon-android { background: rgba(16, 185, 129, 0.14); border-color: rgba(16, 185, 129, 0.32); color: #34d399; }
+    .icon-windows { background: rgba(6, 182, 212, 0.14); border-color: rgba(6, 182, 212, 0.32); color: #22d3ee; }
+    .icon-ios { background: rgba(168, 85, 247, 0.14); border-color: rgba(168, 85, 247, 0.32); color: #c084fc; }
+
+    .tag {
+      font-size: 11px;
+      font-weight: 700;
+      padding: 4px 10px;
+      border-radius: 999px;
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      color: var(--muted);
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    }
+
+    .tag.rec {
+      font-family: inherit;
+      background: rgba(16, 185, 129, 0.16);
+      border-color: rgba(16, 185, 129, 0.45);
+      color: #6ee7b7;
+    }
+
+    .card h2 {
+      font-size: 21px;
+      font-weight: 800;
+      margin-bottom: 6px;
+    }
+
+    .card-desc {
+      font-size: 13px;
+      color: var(--muted);
+      margin-bottom: 16px;
+    }
+
+    .meta-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+      margin-bottom: 16px;
+    }
+
+    .meta-box {
+      padding: 9px 11px;
+      border-radius: 12px;
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+    }
+
+    .meta-label {
+      display: block;
+      font-size: 10px;
+      color: var(--dim);
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+    }
+
+    .meta-val {
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 12px;
+      font-weight: 700;
+      color: #e4e4e7;
+    }
+
+    .features {
+      list-style: none;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      font-size: 12.5px;
+      color: #d4d4d8;
+    }
+
+    .features li {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .check { font-weight: 900; }
+    .check-android { color: #34d399; }
+    .check-windows { color: #22d3ee; }
+    .check-ios { color: #c084fc; }
+
+    .card-actions {
+      border-top: 1px solid #1b1b24;
+      padding-top: 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 9px;
+    }
+
+    .btn-download {
+      width: 100%;
+      padding: 13px 16px;
+      border-radius: 13px;
+      border: none;
+      font-weight: 800;
+      font-size: 14px;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      transition: opacity 0.18s ease, transform 0.15s ease;
+    }
+
+    .btn-download:hover { opacity: 0.92; transform: translateY(-1px); }
+
+    .btn-android {
+      background: linear-gradient(135deg, #10b981, #34d399);
+      color: #050507;
+      box-shadow: 0 10px 26px rgba(16, 185, 129, 0.22);
+    }
+
+    .btn-windows {
+      background: linear-gradient(135deg, #06b6d4, #22d3ee);
+      color: #050507;
+      box-shadow: 0 10px 26px rgba(6, 182, 212, 0.22);
+    }
+
+    .btn-ios-pwa {
+      background: linear-gradient(135deg, #9333ea, #d946ef);
+      color: #fff;
+      box-shadow: 0 10px 26px rgba(168, 85, 247, 0.25);
+    }
+
+    .btn-secondary {
+      width: 100%;
+      padding: 10px 14px;
+      border-radius: 11px;
+      border: 1px solid #2e2e3d;
+      background: var(--surface-2);
+      color: #e4e4e7;
+      font-weight: 700;
+      font-size: 12px;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 7px;
+      transition: background 0.18s ease;
+    }
+
+    .btn-secondary:hover { background: #1e1e29; }
+
+    .file-caption {
+      text-align: center;
+      font-size: 11px;
+      color: var(--dim);
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    }
+
+    /* Install Guide */
+    .guide-section {
+      border-top: 1px solid var(--border);
+      background: rgba(12, 12, 16, 0.7);
+      padding: 48px 0;
+    }
+
+    .section-title {
+      text-align: center;
+      margin-bottom: 28px;
+    }
+
+    .section-title span {
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 11px;
+      font-weight: 800;
+      color: var(--emerald);
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+    }
+
+    .section-title h3 {
+      font-size: 24px;
+      font-weight: 900;
+      margin-top: 4px;
+    }
+
+    .guide-grid {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 16px;
+    }
+
+    @media (max-width: 820px) {
+      .guide-grid { grid-template-columns: 1fr; }
+    }
+
+    .guide-box {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 20px;
+    }
+
+    .guide-box h4 {
+      font-size: 14px;
+      margin-bottom: 10px;
+    }
+
+    .guide-box ol {
+      padding-left: 18px;
+      font-size: 12.5px;
+      color: var(--muted);
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .guide-box code {
+      color: #e4e4e7;
+      background: var(--surface-2);
+      padding: 1px 5px;
+      border-radius: 5px;
+      font-size: 11.5px;
+    }
+
+    /* Modal */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(0, 0, 0, 0.78);
+      backdrop-filter: blur(6px);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 18px;
+      z-index: 100;
+    }
+
+    .modal-backdrop.show { display: flex; }
+
+    .modal {
+      width: 100%;
+      max-width: 440px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 20px;
+      padding: 24px;
+      box-shadow: 0 24px 60px rgba(0, 0, 0, 0.65);
+    }
+
+    .modal-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 16px;
+    }
+
+    .modal-step {
+      padding: 12px;
+      border-radius: 12px;
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      margin-bottom: 10px;
+      font-size: 12.5px;
+    }
+
+    .modal-step strong { display: block; color: #fff; margin-bottom: 3px; }
+    .modal-step span { color: var(--muted); }
+
+    /* Footer */
+    footer {
+      margin-top: auto;
+      border-top: 1px solid var(--border);
+      padding: 26px 20px;
+      text-align: center;
+      font-size: 12px;
+      color: var(--dim);
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="container nav">
+      <a class="brand" href="#">
+        <div class="brand-icon" aria-hidden="true">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#050507" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/>
+            <path d="m9 12 2 2 4-4"/>
+          </svg>
+        </div>
+        <span>İlanKontrol</span>
+      </a>
+
+      <div class="nav-actions">
+        <a id="navReleasesLink" class="btn-ghost" href="#" target="_blank" rel="noreferrer">
+          GitHub Releases ↗
+        </a>
+        <button id="toggleRepoBtn" type="button" class="btn-ghost">Repo Ayarı</button>
+      </div>
+    </div>
+  </header>
+
+  <main>
+    <section class="hero">
+      <div class="hero-glow"></div>
+      <div class="container hero-inner">
+        <div class="pill">
+          <span class="dot"></span>
+          <span>Yapay Zeka Destekli Sahte İlan Tespit Platformu</span>
+          <span id="versionChip" class="version-chip">v1.0.0</span>
+          <span id="downloadsChip" style="display:none; font-size:11px; color:#a1a1aa;"></span>
+        </div>
+
+        <h1>
+          İlanKontrol&apos;ü İndir.<br />
+          <span class="gradient-text">Android, Windows &amp; iOS.</span>
+        </h1>
+
+        <p class="subtitle">
+          Tüm kurulum dosyaları doğrudan GitHub Releases üzerinden canlı olarak sunulur.
+          Cihazınızı seçin, tek tıkla indirip şüpheli iş ilanlarını saniyeler içinde analiz edin.
+        </p>
+
+        <div class="repo-bar">
+          <span class="repo-badge">
+            <span>GitHub:</span>
+            <strong id="repoDisplay">otomatik-algilanıyor</strong>
+          </span>
+          <span id="dateDisplay" style="font-size:12px; color:#71717a;"></span>
+        </div>
+
+        <form id="repoEditor" class="repo-editor">
+          <input id="repoInput" type="text" placeholder="kullanici-adi/repo-adi" />
+          <button type="submit">Bağla</button>
+        </form>
+
+        <div id="statusNotice" class="notice"></div>
+      </div>
+    </section>
+
+    <section class="container">
+      <div class="cards">
+        <!-- ANDROID -->
+        <article id="card-android" class="card">
+          <div>
+            <div class="card-top">
+              <div class="platform-icon icon-android">
+                <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                  <rect width="14" height="20" x="5" y="2" rx="2" ry="2"/>
+                  <path d="M12 18h.01"/>
+                </svg>
+              </div>
+              <span id="badge-android" class="tag">.APK</span>
+            </div>
+
+            <h2>Android</h2>
+            <p class="card-desc">
+              Android telefon ve tabletler için doğrudan kurulabilir yerel mobil uygulama.
+            </p>
+
+            <div class="meta-grid">
+              <div class="meta-box">
+                <span class="meta-label">Sürüm</span>
+                <span class="meta-val version-val">v1.0.0</span>
+              </div>
+              <div class="meta-box">
+                <span class="meta-label">Boyut</span>
+                <span id="size-android" class="meta-val">~49 MB</span>
+              </div>
+            </div>
+
+            <ul class="features">
+              <li><span class="check check-android">✓</span> Android 7.0 ve üzeri tam uyumlu</li>
+              <li><span class="check check-android">✓</span> Metin + Galeri ekran görüntüsü analizi</li>
+              <li><span class="check check-android">✓</span> VPN gerektirmez, doğrudan buluta bağlanır</li>
+            </ul>
+          </div>
+
+          <div class="card-actions">
+            <a id="btn-android" class="btn-download btn-android" href="#">
+              ⬇ Android APK İndir
+            </a>
+            <div id="file-android" class="file-caption">IlanKontrol-Android.apk</div>
+          </div>
+        </article>
+
+        <!-- WINDOWS -->
+        <article id="card-windows" class="card">
+          <div>
+            <div class="card-top">
+              <div class="platform-icon icon-windows">
+                <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                  <rect width="20" height="14" x="2" y="3" rx="2"/>
+                  <line x1="8" x2="16" y1="21" y2="21"/>
+                  <line x1="12" x2="12" y1="17" y2="21"/>
+                </svg>
+              </div>
+              <span id="badge-windows" class="tag">.ZIP / .EXE</span>
+            </div>
+
+            <h2>Windows Masaüstü</h2>
+            <p class="card-desc">
+              Windows 10 &amp; 11 (64-bit) için kurulum gerektirmeyen taşınabilir masaüstü uygulaması.
+            </p>
+
+            <div class="meta-grid">
+              <div class="meta-box">
+                <span class="meta-label">Sürüm</span>
+                <span class="meta-val version-val">v1.0.0</span>
+              </div>
+              <div class="meta-box">
+                <span class="meta-label">Boyut</span>
+                <span id="size-windows" class="meta-val">~18 MB</span>
+              </div>
+            </div>
+
+            <ul class="features">
+              <li><span class="check check-windows">✓</span> ZIP&apos;ten çıkar ve tek tıkla çalıştır</li>
+              <li><span class="check check-windows">✓</span> Geniş ekran risk skoru &amp; geçmiş ekranı</li>
+              <li><span class="check check-windows">✓</span> GitHub Releases otomatik güncel sürüm</li>
+            </ul>
+          </div>
+
+          <div class="card-actions">
+            <a id="btn-windows" class="btn-download btn-windows" href="#">
+              ⬇ Windows Masaüstü İndir
+            </a>
+            <div id="file-windows" class="file-caption">IlanKontrol-Windows.zip</div>
+          </div>
+        </article>
+
+        <!-- iOS -->
+        <article id="card-ios" class="card">
+          <div>
+            <div class="card-top">
+              <div class="platform-icon icon-ios">
+                <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M12 20.94c1.5 0 2.75 1.06 4 1.06 3 0 6-8 6-12.22A4.91 4.91 0 0 0 17 5c-2.22 0-4 1.44-5 2-1-.56-2.78-2-5-2a4.9 4.9 0 0 0-5 4.78C2 14 5 22 8 22c1.25 0 2.5-1.06 4-1.06Z"/>
+                  <path d="M10 2c1 .5 2 2 2 5"/>
+                </svg>
+              </div>
+              <span id="badge-ios" class="tag">PWA + .IPA</span>
+            </div>
+
+            <h2>iOS (iPhone &amp; iPad)</h2>
+            <p class="card-desc">
+              iPhone&apos;a Safari üzerinden anında PWA kurulumu veya GitHub Actions macOS .IPA paketi.
+            </p>
+
+            <div class="meta-grid">
+              <div class="meta-box">
+                <span class="meta-label">Sürüm</span>
+                <span class="meta-val version-val">v1.0.0</span>
+              </div>
+              <div class="meta-box">
+                <span class="meta-label">.IPA Boyut</span>
+                <span id="size-ios" class="meta-val">macOS CI</span>
+              </div>
+            </div>
+
+            <ul class="features">
+              <li><span class="check check-ios">✓</span> App Store beklemeden ana ekrana kur (PWA)</li>
+              <li><span class="check check-ios">✓</span> AltStore / Sideloadly için güncel .IPA dosyası</li>
+              <li><span class="check check-ios">✓</span> Tam ekran iPhone uygulama arayüzü</li>
+            </ul>
+          </div>
+
+          <div class="card-actions">
+            <button id="btn-ios-pwa" type="button" class="btn-download btn-ios-pwa">
+              ✨ iPhone&apos;a Kur (PWA Rehberi)
+            </button>
+            <a id="btn-ios-ipa" class="btn-secondary" href="#">
+              ⬇ iOS .IPA İndir (AltStore / Sideload)
+            </a>
+          </div>
+        </article>
+      </div>
+    </section>
+
+    <section class="guide-section">
+      <div class="container">
+        <div class="section-title">
+          <span>Kurulum Rehberi</span>
+          <h3>3 Adımda Kullanmaya Başla</h3>
+        </div>
+
+        <div class="guide-grid">
+          <div class="guide-box">
+            <h4 style="color:#34d399;">📱 Android (.apk)</h4>
+            <ol>
+              <li>Yukarıdaki <strong>Android APK İndir</strong> butonuna dokunun.</li>
+              <li>İndirilen <code>IlanKontrol-Android.apk</code> dosyasını açın.</li>
+              <li><em>Bilinmeyen kaynaklara izin ver</em> seçeneğini onaylayıp <strong>Yükle</strong> deyin.</li>
+            </ol>
+          </div>
+          <div class="guide-box">
+            <h4 style="color:#22d3ee;">💻 Windows (.zip)</h4>
+            <ol>
+              <li><strong>Windows Masaüstü İndir</strong> butonuyla ZIP paketini indirin.</li>
+              <li>Sağ tıklayıp <strong>Tümünü Ayıkla</strong> ile klasöre çıkarın.</li>
+              <li><code>ilankontrol_mobile.exe</code> dosyasına çift tıklayarak başlatın.</li>
+            </ol>
+          </div>
+          <div class="guide-box">
+            <h4 style="color:#c084fc;">🍎 iOS (iPhone / iPad)</h4>
+            <ol>
+              <li><strong>En Kolay:</strong> Safari ile web uygulamamızı açın → Paylaş (↑) → <strong>Ana Ekrana Ekle</strong>.</li>
+              <li><strong>Yerel .IPA:</strong> <code>IlanKontrol-iOS.ipa</code> dosyasını indirip AltStore veya Sideloadly ile imzalayıp kurun.</li>
+            </ol>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer>
+    İlanKontrol — Software Engineering | Beyza Nur Kurt · Merve Erkan · Beyzanur Özkan · Cihan Karagöz
+  </footer>
+
+  <!-- iOS PWA Guide Modal -->
+  <div id="iosModal" class="modal-backdrop">
+    <div class="modal">
+      <div class="modal-head">
+        <h3 style="font-size:17px; font-weight:800;">🍎 iPhone Ana Ekrana Ekle (PWA)</h3>
+        <button id="closeIosModal" type="button" class="btn-ghost">✕</button>
+      </div>
+      <div class="modal-step">
+        <strong>1. Safari ile İlanKontrol Web Uygulamasını Aç</strong>
+        <span>iPhone veya iPad cihazında Safari tarayıcısını kullanın.</span>
+      </div>
+      <div class="modal-step">
+        <strong>2. Alt Menüdeki Paylaş (↑) Simgesine Dokun</strong>
+        <span>Ekranın alt ortasındaki yukarı ok işaretli paylaş butonuna basın.</span>
+      </div>
+      <div class="modal-step">
+        <strong>3. &ldquo;Ana Ekrana Ekle&rdquo; Seçeneğini Onayla</strong>
+        <span>İlanKontrol ikonu iPhone ana ekranına eklenir ve tam ekran uygulama olarak çalışır.</span>
+      </div>
+      <button id="closeIosModalBottom" type="button" class="btn-download btn-android" style="margin-top:10px;">
+        Anladım
+      </button>
+    </div>
+  </div>
+
+  <script>
+    (function () {
+      // Varsayilan repo: GitHub Pages'te (kullanici.github.io/repo) OTOMATIK algilanir!
+      const DEFAULT_FALLBACK_REPO = "KULLANICI_ADIN/ilankontrol";
+      const ASSET_NAMES = {
+        android: "IlanKontrol-Android.apk",
+        windows: "IlanKontrol-Windows.zip",
+        ios: "IlanKontrol-iOS.ipa",
+      };
+
+      function detectRepo() {
+        const params = new URLSearchParams(window.location.search);
+        const fromQuery = params.get("repo");
+        if (fromQuery && fromQuery.includes("/")) return fromQuery.trim();
+
+        const fromStorage = localStorage.getItem("ilankontrol_pages_repo");
+        if (fromStorage && fromStorage.includes("/")) return fromStorage.trim();
+
+        // GitHub Pages URL: https://<owner>.github.io/<repo>/
+        const host = window.location.hostname || "";
+        if (host.endsWith(".github.io")) {
+          const owner = host.replace(/\.github\.io$/i, "");
+          const parts = window.location.pathname.split("/").filter(Boolean);
+          if (owner && parts.length >= 1) {
+            return owner + "/" + parts[0];
+          }
+        }
+        return DEFAULT_FALLBACK_REPO;
+      }
+
+      function detectOS() {
+        const ua = navigator.userAgent.toLowerCase();
+        if (/android/.test(ua)) return "android";
+        if (/iphone|ipad|ipod/.test(ua)) return "ios";
+        if (/windows/.test(ua)) return "windows";
+        return "other";
+      }
+
+      function formatMB(bytes) {
+        if (!bytes || bytes <= 0) return "—";
+        return (bytes / (1024 * 1024)).toFixed(1) + " MB";
+      }
+
+      function applyOSHighlight() {
+        const os = detectOS();
+        if (os === "other") return;
+        const card = document.getElementById("card-" + os);
+        const badge = document.getElementById("badge-" + os);
+        if (card) card.classList.add("recommended-" + os);
+        if (badge) {
+          badge.textContent = "Cihazınız için Önerilen";
+          badge.classList.add("rec");
+        }
+      }
+
+      function setNotice(msg) {
+        const el = document.getElementById("statusNotice");
+        if (!msg) {
+          el.classList.remove("show");
+          el.textContent = "";
+        } else {
+          el.textContent = msg;
+          el.classList.add("show");
+        }
+      }
+
+      function bindDownloadUrls(repo, release) {
+        const isPlaceholder = !repo || repo.includes("KULLANICI_ADIN");
+        document.getElementById("repoDisplay").textContent = repo;
+        document.getElementById("repoInput").value = repo;
+        document.getElementById("navReleasesLink").href = isPlaceholder
+          ? "https://github.com"
+          : "https://github.com/" + repo + "/releases";
+
+        const assets = (release && release.assets) || [];
+        const find = (name, ext) =>
+          assets.find((a) => a.name.toLowerCase() === name.toLowerCase()) ||
+          assets.find((a) => a.name.toLowerCase().endsWith(ext));
+
+        const aAndroid = find(ASSET_NAMES.android, ".apk");
+        const aWindows = find(ASSET_NAMES.windows, ".zip") || find("IlanKontrol-Windows.exe", ".exe");
+        const aIos = find(ASSET_NAMES.ios, ".ipa");
+
+        const base = "https://github.com/" + repo + "/releases/latest/download/";
+
+        const setLink = (id, url, fallbackName, assetObj, sizeId, fileId) => {
+          const btn = document.getElementById(id);
+          btn.href = isPlaceholder ? "#" : url;
+          btn.onclick = isPlaceholder
+            ? function (e) {
+                e.preventDefault();
+                document.getElementById("repoEditor").classList.add("show");
+              }
+            : null;
+          if (sizeId && assetObj) {
+            document.getElementById(sizeId).textContent = formatMB(assetObj.size);
+          }
+          if (fileId) {
+            document.getElementById(fileId).textContent = assetObj ? assetObj.name : fallbackName;
+          }
+        };
+
+        setLink(
+          "btn-android",
+          aAndroid ? aAndroid.browser_download_url : base + ASSET_NAMES.android,
+          ASSET_NAMES.android,
+          aAndroid,
+          "size-android",
+          "file-android"
+        );
+        setLink(
+          "btn-windows",
+          aWindows ? aWindows.browser_download_url : base + ASSET_NAMES.windows,
+          ASSET_NAMES.windows,
+          aWindows,
+          "size-windows",
+          "file-windows"
+        );
+        setLink(
+          "btn-ios-ipa",
+          aIos ? aIos.browser_download_url : base + ASSET_NAMES.ios,
+          ASSET_NAMES.ios,
+          aIos,
+          "size-ios",
+          null
+        );
+
+        const tag = (release && release.tag_name) || "v1.0.0";
+        document.getElementById("versionChip").textContent = tag;
+        document.querySelectorAll(".version-val").forEach((el) => (el.textContent = tag));
+
+        const totalDl = assets.reduce((s, a) => s + (a.download_count || 0), 0);
+        const dlEl = document.getElementById("downloadsChip");
+        if (totalDl > 0) {
+          dlEl.style.display = "inline";
+          dlEl.textContent = "• " + totalDl + " indirme";
+        } else {
+          dlEl.style.display = "none";
+        }
+
+        const dateEl = document.getElementById("dateDisplay");
+        if (release && release.published_at) {
+          dateEl.textContent =
+            "Yayın: " +
+            new Date(release.published_at).toLocaleDateString("tr-TR", {
+              day: "2-digit",
+              month: "long",
+              year: "numeric",
+            });
+        } else {
+          dateEl.textContent = "";
+        }
+      }
+
+      async function loadRelease(repo) {
+        bindDownloadUrls(repo, null);
+        if (!repo || repo.includes("KULLANICI_ADIN")) {
+          setNotice(
+            "Bu sayfa GitHub Pages'te yayınlandığında deponu otomatik tanır. Yerelde test etmek için yukarıdaki 'Repo Ayarı' butonuna kullanici/repo yazabilirsin."
+          );
+          return;
+        }
+        setNotice("");
+        try {
+          const res = await fetch("https://api.github.com/repos/" + repo + "/releases/latest", {
+            headers: { Accept: "application/vnd.github+json" },
+          });
+          if (!res.ok) {
+            setNotice(
+              res.status === 404
+                ? "Bu repoda henüz yayınlanmış bir GitHub Release bulunamadı. İlk sürümü yayınladığında indirmeler otomatik aktif olur."
+                : "GitHub API yanıtı alınamadı (HTTP " + res.status + "), doğrudan indirme bağlantıları hazır."
+            );
+            return;
+          }
+          const data = await res.json();
+          bindDownloadUrls(repo, data);
+        } catch (err) {
+          setNotice("Sürüm bilgisi çekilemedi; doğrudan indirme bağlantıları aktif.");
+        }
+      }
+
+      // Events
+      document.getElementById("toggleRepoBtn").addEventListener("click", () => {
+        document.getElementById("repoEditor").classList.toggle("show");
+      });
+
+      document.getElementById("repoEditor").addEventListener("submit", (e) => {
+        e.preventDefault();
+        const val = document
+          .getElementById("repoInput")
+          .value.trim()
+          .replace(/^https?:\/\/github\.com\//i, "")
+          .replace(/\/+$/, "");
+        if (!val.includes("/")) return;
+        localStorage.setItem("ilankontrol_pages_repo", val);
+        document.getElementById("repoEditor").classList.remove("show");
+        loadRelease(val);
+      });
+
+      const iosModal = document.getElementById("iosModal");
+      document.getElementById("btn-ios-pwa").addEventListener("click", () => iosModal.classList.add("show"));
+      document.getElementById("closeIosModal").addEventListener("click", () => iosModal.classList.remove("show"));
+      document.getElementById("closeIosModalBottom").addEventListener("click", () => iosModal.classList.remove("show"));
+      iosModal.addEventListener("click", (e) => {
+        if (e.target === iosModal) iosModal.classList.remove("show");
+      });
+
+      applyOSHighlight();
+      loadRelease(detectRepo());
+    })();
+  </script>
+</body>
+</html>

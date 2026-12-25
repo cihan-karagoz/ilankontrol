@@ -64,3 +64,9 @@ Thumbs.db
 .vscode/
 *.swp
 *.swo
+
+# Archives & Flutter build outputs
+*.tar.gz
+*.apk
+mobile/build/
+mobile/.dart_tool/

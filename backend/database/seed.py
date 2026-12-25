@@ -3,6 +3,7 @@ import os
 import datetime
 from backend.database.connection import get_engine, Base, SessionLocal
 from sqlalchemy.orm import Session
+from sqlalchemy import text, inspect
 from backend.database.models import User, Report, ModelVersion, DailyStat, Analysis
 
 def hash_password(password: str) -> str:
@@ -13,9 +14,31 @@ def hash_password(password: str) -> str:
 def verify_password(plain_password: str, hashed_password: str) -> bool:
     return hash_password(plain_password) == hashed_password
 
+def ensure_schema_updated(engine):
+    """Mevcut tablolarda eksik kolonları kontrol eder ve otomatik ekler (Otomatik Migrasyon)."""
+    with engine.connect() as conn:
+        try:
+            inspector = inspect(engine)
+            if "users" in inspector.get_table_names():
+                columns = [col["name"] for col in inspector.get_columns("users")]
+                if "full_name" not in columns:
+                    conn.execute(text("ALTER TABLE users ADD COLUMN full_name VARCHAR(255)"))
+                if "is_verified" not in columns:
+                    conn.execute(text("ALTER TABLE users ADD COLUMN is_verified BOOLEAN DEFAULT 1"))
+                if "verification_code" not in columns:
+                    conn.execute(text("ALTER TABLE users ADD COLUMN verification_code VARCHAR(10)"))
+                if "failed_login_attempts" not in columns:
+                    conn.execute(text("ALTER TABLE users ADD COLUMN failed_login_attempts INTEGER DEFAULT 0 NOT NULL"))
+                if "locked_until" not in columns:
+                    conn.execute(text("ALTER TABLE users ADD COLUMN locked_until TIMESTAMP NULL"))
+                conn.commit()
+        except Exception as e:
+            print(f"[MIGRATION] Kolon güncelleme notu: {e}")
+
 def seed_database(db: Session = None):
     engine = get_engine()
     Base.metadata.create_all(bind=engine)
+    ensure_schema_updated(engine)
 
     close_session = False
     if db is None:
@@ -26,21 +49,25 @@ def seed_database(db: Session = None):
         # 1. Varsayılan Kullanıcıları Oluştur
         default_users = [
             {
+                "full_name": "Sistem Yöneticisi",
                 "email": "admin@ilankontrol.com",
                 "password": hash_password("Admin123!"),
                 "role": "admin"
             },
             {
+                "full_name": "Moderatör Yetkilisi",
                 "email": "moderator@ilankontrol.com",
                 "password": hash_password("Mod123!"),
                 "role": "moderator"
             },
             {
+                "full_name": "Ahmet Yılmaz",
                 "email": "kullanici@ilankontrol.com",
                 "password": hash_password("User123!"),
                 "role": "user"
             },
             {
+                "full_name": "Misafir Ziyaretçi",
                 "email": "ziyaretci@ilankontrol.com",
                 "password": hash_password("Visitor123!"),
                 "role": "visitor"
@@ -51,12 +78,17 @@ def seed_database(db: Session = None):
             existing = db.query(User).filter(User.email == u_data["email"]).first()
             if not existing:
                 user = User(
+                    full_name=u_data["full_name"],
                     email=u_data["email"],
                     password_hash=u_data["password"],
                     role=u_data["role"],
-                    is_active=True
+                    is_active=True,
+                    is_verified=True
                 )
                 db.add(user)
+            else:
+                existing.full_name = u_data["full_name"]
+                existing.is_verified = True
         db.commit()
 
         # 2. Varsayılan Moderasyon Şikayetlerini (Community Reports) Ekle

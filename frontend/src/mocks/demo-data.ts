@@ -12,6 +12,13 @@ export interface AnalysisWarning {
 export interface CompanyVerificationData {
   company_name: string;
   target_site?: string;
+  career_url?: string;
+  corporate_url?: string;
+  kariyer_search_url?: string;
+  linkedin_search_url?: string;
+  google_jobs_url?: string;
+  extracted_job_url?: string | null;
+  google_search_url?: string;
   site_reachable: boolean;
   site_title?: string;
   has_career_page: boolean;

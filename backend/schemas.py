@@ -21,6 +21,13 @@ class ScoreBreakdown(BaseModel):
 class CompanyVerification(BaseModel):
     company_name: str
     target_site: Optional[str] = None
+    career_url: Optional[str] = None
+    corporate_url: Optional[str] = None
+    kariyer_search_url: Optional[str] = None
+    linkedin_search_url: Optional[str] = None
+    google_jobs_url: Optional[str] = None
+    google_search_url: Optional[str] = None
+    extracted_job_url: Optional[str] = None
     site_reachable: bool
     site_title: Optional[str] = None
     has_career_page: bool
@@ -64,16 +71,47 @@ class LoginRequest(BaseModel):
     email: str
     password: str
 
+class SendCodeRequest(BaseModel):
+    email: str
+    full_name: Optional[str] = None
+    password: Optional[str] = None
+
+class SendCodeResponse(BaseModel):
+    status: str
+    message: str
+    dev_code: Optional[str] = None
+
+class VerifyCodeRequest(BaseModel):
+    email: str
+    code: str
+
+class ForgotPasswordRequest(BaseModel):
+    email: str
+    full_name: Optional[str] = None
+
+class ResetPasswordRequest(BaseModel):
+    email: str
+    code: str
+    new_password: str
+
+class PasswordResetResponse(BaseModel):
+    status: str
+    message: str
+
 class RegisterRequest(BaseModel):
     email: str
     password: str
+    full_name: Optional[str] = None
     role: Optional[str] = "user"
+    verification_code: Optional[str] = None
 
 class UserResponse(BaseModel):
     id: str
+    full_name: Optional[str] = None
     email: str
     role: str
     is_active: bool
+    is_verified: Optional[bool] = True
     created_at: str
 
 class AuthResponse(BaseModel):

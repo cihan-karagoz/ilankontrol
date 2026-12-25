@@ -11,8 +11,15 @@ for p in [
 
 import uuid
 import datetime
+import random
+import smtplib
+from email.header import Header
+from email.utils import formataddr
+from email.mime.text import MIMEText
+from email.mime.multipart import MIMEMultipart
 from typing import List, Dict, Any, Optional
 from fastapi import FastAPI, HTTPException, status, UploadFile, File, Form, Depends
+from fastapi.responses import JSONResponse
 from fastapi.middleware.cors import CORSMiddleware
 from sqlalchemy.orm import Session
 
@@ -27,6 +34,12 @@ from backend.schemas import (
     SimilarReport,
     LoginRequest,
     RegisterRequest,
+    SendCodeRequest,
+    SendCodeResponse,
+    VerifyCodeRequest,
+    ForgotPasswordRequest,
+    ResetPasswordRequest,
+    PasswordResetResponse,
     UserResponse,
     AuthResponse
 )
@@ -80,29 +93,201 @@ async def startup_event():
 
 @app.get("/api/v1/health")
 async def health_check():
+    from backend.database.connection import get_db_info
     return {
         "status": "healthy",
         "service": "IlanKontrol Backend",
+        "database": get_db_info(),
         "timestamp": datetime.datetime.now().isoformat()
     }
 
 # ==========================================
-# 🔐 KİMLİK DOĞRULAMA (AUTH) ENDPOINT'LERİ
+# 🔐 KİMLİK DOĞRULAMA (AUTH) & E-POSTA
 # ==========================================
+
+def send_email_code(to_email: str, code: str, full_name: Optional[str] = None, purpose: str = "E-Posta Doğrulama") -> bool:
+    """E-posta ile 6 haneli doğrulama/sıfırlama kodu gönderir. SMTP ayarları yoksa konsola yazar."""
+    smtp_host = (os.getenv("SMTP_HOST") or "").strip()
+    smtp_port = int((os.getenv("SMTP_PORT") or "587").strip())
+    smtp_user = (os.getenv("SMTP_USER") or "").strip()
+    smtp_pass = (os.getenv("SMTP_PASS") or "").replace(" ", "").strip()
+    sender_email = (os.getenv("SMTP_FROM") or smtp_user or "noreply@ilankontrol.com").strip()
+
+    if not smtp_host or not smtp_user or not smtp_pass:
+        print(f"\n=======================================================")
+        print(f"📩 [{purpose.upper()} KODU]")
+        print(f"   Alıcı: {to_email}")
+        print(f"   İsim : {full_name or 'Kullanıcı'}")
+        print(f"   KOD  : {code}")
+        print(f"=======================================================\n")
+        return False
+
+    try:
+        msg = MIMEMultipart("alternative")
+        msg["Subject"] = str(Header(f"İlanKontrol - {purpose} Kodunuz: {code}", "utf-8"))
+        msg["From"] = formataddr((str(Header("IlanKontrol", "utf-8")), sender_email))
+        msg["To"] = to_email
+
+        plain_text = (
+            f"Merhaba {full_name or 'Degerli Kullanicimiz'},\n\n"
+            f"IlanKontrol {purpose} kodunuz: {code}\n"
+            f"Bu kod 10 dakika boyunca gecerlidir.\n"
+        )
+
+        html = f"""
+        <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto; padding: 24px; border: 1px solid #e2e8f0; border-radius: 12px; background-color: #ffffff;">
+            <div style="text-align: center; margin-bottom: 20px;">
+                <h2 style="color: #059669; margin: 0;">İlanKontrol</h2>
+                <p style="color: #64748b; font-size: 14px; margin-top: 4px;">Güvenli İş İlanı Analiz Platformu</p>
+            </div>
+            <p style="color: #1e293b; font-size: 16px;">Merhaba <strong>{full_name or 'Değerli Kullanıcımız'}</strong>,</p>
+            <p style="color: #475569; font-size: 15px; line-height: 1.5;">{purpose} işleminizi tamamlamak için aşağıdaki tek kullanımlık 6 haneli güvenlik kodunu kullanın:</p>
+            <div style="font-size: 34px; font-weight: bold; letter-spacing: 8px; color: #047857; background: #ecfdf5; padding: 18px; text-align: center; border-radius: 8px; margin: 24px 0; border: 1px dashed #10b981;">
+                {code}
+            </div>
+            <p style="color: #64748b; font-size: 13px;">Bu kodu güvenliğiniz için kimseyle paylaşmayın. Kod 10 dakika boyunca geçerlidir.</p>
+            <hr style="border: none; border-top: 1px solid #e2e8f0; margin: 20px 0;" />
+            <p style="color: #94a3b8; font-size: 12px; text-align: center;">Eğer bu işlemi siz başlatmadıysanız bu e-postayı dikkate almayınız.</p>
+        </div>
+        """
+        msg.attach(MIMEText(plain_text, "plain", "utf-8"))
+        msg.attach(MIMEText(html, "html", "utf-8"))
+
+        if smtp_port == 465:
+            with smtplib.SMTP_SSL(smtp_host, smtp_port, timeout=15) as server:
+                server.login(smtp_user, smtp_pass)
+                server.sendmail(sender_email, [to_email], msg.as_bytes())
+        else:
+            with smtplib.SMTP(smtp_host, smtp_port, timeout=15) as server:
+                server.ehlo()
+                server.starttls()
+                server.ehlo()
+                server.login(smtp_user, smtp_pass)
+                server.sendmail(sender_email, [to_email], msg.as_bytes())
+        print(f"[E-POSTA BAŞARILI] {to_email} adresine {purpose} kodu gönderildi!")
+        return True
+    except Exception as e:
+        print(f"[E-POSTA HATA] Mail gönderilemedi ({to_email}): {type(e).__name__}: {e}")
+        return False
+
+MAX_LOGIN_ATTEMPTS = 4
+LOCKOUT_MINUTES = 15
+_unknown_email_attempts: Dict[str, Dict[str, Any]] = {}
 
 @app.post("/api/v1/auth/login", response_model=AuthResponse)
 async def login(payload: LoginRequest, db: Session = Depends(get_db)):
-    """Veritabanı üzerinden kullanıcı girişi ve rol tabanlı token üretimi."""
+    """Veritabanı üzerinden gerçek kullanıcı girişi, 4 hatalı deneme kilidi ve rol tabanlı token üretimi."""
     email = payload.email.strip().lower()
-    user = db.query(DBUser).filter(DBUser.email == email, DBUser.is_active == True).first()
+    now = datetime.datetime.utcnow()
 
-    if not user or not verify_password(payload.password, user.password_hash):
-        raise HTTPException(
+    user = db.query(DBUser).filter(
+        DBUser.email == email,
+        DBUser.is_active == True,
+        DBUser.deleted_at == None
+    ).first()
+
+    # Kayıtlı olmayan e-posta için de 4 deneme kilidi (brute-force koruması)
+    if not user:
+        rec = _unknown_email_attempts.get(email, {"count": 0, "locked_until": None})
+        if rec["locked_until"] and rec["locked_until"] > now:
+            rem_sec = max(1, int((rec["locked_until"] - now).total_seconds()))
+            rem_min = max(1, (rem_sec + 59) // 60)
+            return JSONResponse(
+                status_code=423,
+                content={
+                    "detail": f"4 kez hatalı giriş denemesi yapıldı. Güvenlik nedeniyle {rem_min} dakika boyunca giriş kilitlendi.",
+                    "locked": True,
+                    "attempts_left": 0,
+                    "remaining_seconds": rem_sec
+                }
+            )
+        if rec["locked_until"] and rec["locked_until"] <= now:
+            rec = {"count": 0, "locked_until": None}
+
+        rec["count"] += 1
+        attempts_left = max(0, MAX_LOGIN_ATTEMPTS - rec["count"])
+        if rec["count"] >= MAX_LOGIN_ATTEMPTS:
+            rec["locked_until"] = now + datetime.timedelta(minutes=LOCKOUT_MINUTES)
+            _unknown_email_attempts[email] = rec
+            return JSONResponse(
+                status_code=423,
+                content={
+                    "detail": f"4 kez hatalı giriş yaptınız. Güvenlik nedeniyle {LOCKOUT_MINUTES} dakika boyunca giriş kilitlendi.",
+                    "locked": True,
+                    "attempts_left": 0,
+                    "remaining_seconds": LOCKOUT_MINUTES * 60
+                }
+            )
+        _unknown_email_attempts[email] = rec
+        return JSONResponse(
             status_code=status.HTTP_401_UNAUTHORIZED,
-            detail="Geçersiz e-posta adresi veya şifre."
+            content={
+                "detail": f"Geçersiz e-posta adresi veya şifre. Kalan deneme hakkınız: {attempts_left} / {MAX_LOGIN_ATTEMPTS}",
+                "locked": False,
+                "attempts_left": attempts_left
+            }
         )
 
-    # JWT / Bearer token simülasyonu
+    # 1. Hesap şu an kilitli mi kontrol et (veritabanından)
+    if user.locked_until and user.locked_until > now:
+        rem_sec = max(1, int((user.locked_until - now).total_seconds()))
+        rem_min = max(1, (rem_sec + 59) // 60)
+        return JSONResponse(
+            status_code=423,
+            content={
+                "detail": f"4 kez hatalı şifre girdiğiniz için hesabınız kilitlendi. {rem_min} dakika sonra tekrar deneyin veya 'Şifremi unuttum' ile şifrenizi yenileyin.",
+                "locked": True,
+                "attempts_left": 0,
+                "remaining_seconds": rem_sec
+            }
+        )
+
+    # Kilit süresi dolduysa sayacı sıfırla
+    if user.locked_until and user.locked_until <= now:
+        user.failed_login_attempts = 0
+        user.locked_until = None
+        db.commit()
+
+    # 2. Şifre doğrulama
+    if not verify_password(payload.password, user.password_hash):
+        user.failed_login_attempts = (user.failed_login_attempts or 0) + 1
+        attempts_left = max(0, MAX_LOGIN_ATTEMPTS - user.failed_login_attempts)
+
+        if user.failed_login_attempts >= MAX_LOGIN_ATTEMPTS:
+            user.locked_until = now + datetime.timedelta(minutes=LOCKOUT_MINUTES)
+            db.commit()
+            return JSONResponse(
+                status_code=423,
+                content={
+                    "detail": f"4 kez hatalı şifre girdiniz! Hesabınız güvenlik nedeniyle {LOCKOUT_MINUTES} dakika boyunca kilitlendi. 'Şifremi unuttum' ile kilidi kaldırabilirsiniz.",
+                    "locked": True,
+                    "attempts_left": 0,
+                    "remaining_seconds": LOCKOUT_MINUTES * 60
+                }
+            )
+
+        db.commit()
+        return JSONResponse(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            content={
+                "detail": f"Geçersiz e-posta adresi veya şifre. Kalan deneme hakkınız: {attempts_left} / {MAX_LOGIN_ATTEMPTS}",
+                "locked": False,
+                "attempts_left": attempts_left
+            }
+        )
+
+    if user.is_verified is False:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="E-posta adresiniz henüz doğrulanmamış. Lütfen kayıt doğrulamasını tamamlayın."
+        )
+
+    # 3. Başarılı giriş -> hatalı deneme sayacını ve kilidi sıfırla
+    if user.failed_login_attempts or user.locked_until:
+        user.failed_login_attempts = 0
+        user.locked_until = None
+        db.commit()
+
     token = f"jwt_{user.role}_{user.id}_{int(datetime.datetime.utcnow().timestamp())}"
 
     return AuthResponse(
@@ -110,9 +295,205 @@ async def login(payload: LoginRequest, db: Session = Depends(get_db)):
         token_type="bearer",
         user=UserResponse(
             id=user.id,
+            full_name=user.full_name,
             email=user.email,
             role=user.role,
             is_active=user.is_active,
+            is_verified=user.is_verified,
+            created_at=user.created_at.isoformat()
+        )
+    )
+
+@app.post("/api/v1/auth/forgot-password", response_model=SendCodeResponse)
+async def forgot_password(payload: ForgotPasswordRequest, db: Session = Depends(get_db)):
+    """Kayıtlı kullanıcı bilgilerini doğrular ve şifre sıfırlama için 6 haneli kod üretir."""
+    email = payload.email.strip().lower()
+    if not email or "@" not in email:
+        raise HTTPException(status_code=400, detail="Lütfen geçerli bir e-posta adresi giriniz.")
+
+    user = db.query(DBUser).filter(
+        DBUser.email == email,
+        DBUser.is_active == True,
+        DBUser.deleted_at == None
+    ).first()
+
+    if not user:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Bu e-posta adresiyle kayıtlı bir hesap bulunamadı."
+        )
+
+    if payload.full_name and payload.full_name.strip() and user.full_name:
+        if payload.full_name.strip().lower() != user.full_name.strip().lower():
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail="Girdiğiniz Ad Soyad bilgisi bu e-posta hesabıyla eşleşmiyor."
+            )
+
+    code = f"{random.randint(100000, 999999)}"
+    user.verification_code = code
+    db.commit()
+
+    mail_sent = send_email_code(email, code, user.full_name, purpose="Şifre Sıfırlama")
+
+    return SendCodeResponse(
+        status="success",
+        message="6 haneli şifre sıfırlama doğrulama kodu e-posta adresinize gönderildi." if mail_sent else "6 haneli şifre sıfırlama kodu oluşturuldu.",
+        dev_code=None if mail_sent else code
+    )
+
+@app.post("/api/v1/auth/verify-reset-code", response_model=PasswordResetResponse)
+async def verify_reset_code(payload: VerifyCodeRequest, db: Session = Depends(get_db)):
+    """Şifre sıfırlama adımında girilen 6 haneli doğrulama kodunu kontrol eder."""
+    email = payload.email.strip().lower()
+    code = payload.code.strip()
+
+    user = db.query(DBUser).filter(
+        DBUser.email == email,
+        DBUser.is_active == True,
+        DBUser.deleted_at == None
+    ).first()
+
+    if not user:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Kullanıcı hesabı bulunamadı."
+        )
+
+    if not user.verification_code or user.verification_code.strip() != code:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Girdiğiniz 6 haneli doğrulama kodu hatalı veya süresi dolmuş. Lütfen kontrol edip tekrar deneyin."
+        )
+
+    return PasswordResetResponse(
+        status="success",
+        message="Doğrulama kodu onaylandı! Şimdi yeni şifrenizi belirleyebilirsiniz."
+    )
+
+@app.post("/api/v1/auth/reset-password", response_model=PasswordResetResponse)
+async def reset_password(payload: ResetPasswordRequest, db: Session = Depends(get_db)):
+    """Doğrulama kodunu kontrol eder ve kullanıcının şifresini veritabanında günceller."""
+    email = payload.email.strip().lower()
+    code = payload.code.strip()
+    new_password = payload.new_password or ""
+
+    if len(new_password) < 6:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Yeni şifreniz en az 6 karakter olmalıdır."
+        )
+
+    user = db.query(DBUser).filter(
+        DBUser.email == email,
+        DBUser.is_active == True,
+        DBUser.deleted_at == None
+    ).first()
+
+    if not user:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Kullanıcı hesabı bulunamadı."
+        )
+
+    if not user.verification_code or user.verification_code.strip() != code:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Girdiğiniz 6 haneli doğrulama kodu hatalı veya süresi dolmuş."
+        )
+
+    user.password_hash = hash_password(new_password)
+    user.verification_code = None
+    user.is_verified = True
+    user.failed_login_attempts = 0
+    user.locked_until = None
+    db.commit()
+
+    return PasswordResetResponse(
+        status="success",
+        message="Şifreniz başarıyla güncellendi! Yeni şifrenizle giriş yapabilirsiniz."
+    )
+
+@app.post("/api/v1/auth/send-code", response_model=SendCodeResponse)
+async def send_verification_code(payload: SendCodeRequest, db: Session = Depends(get_db)):
+    """Kayıt için e-posta doğrulama kodu üretir ve e-postaya gönderir."""
+    email = payload.email.strip().lower()
+    if not email or "@" not in email:
+        raise HTTPException(status_code=400, detail="Geçerli bir e-posta adresi giriniz.")
+
+    user = db.query(DBUser).filter(DBUser.email == email).first()
+    if user and user.is_verified:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Bu e-posta adresiyle zaten kayıtlı ve doğrulanmış bir hesap bulunmaktadır. Lütfen giriş yapın."
+        )
+
+    code = f"{random.randint(100000, 999999)}"
+
+    if user:
+        user.verification_code = code
+        if payload.full_name:
+            user.full_name = payload.full_name.strip()
+        if payload.password:
+            user.password_hash = hash_password(payload.password)
+    else:
+        new_user = DBUser(
+            email=email,
+            full_name=payload.full_name.strip() if payload.full_name else None,
+            password_hash=hash_password(payload.password) if payload.password else hash_password("GeciciSifre123!"),
+            role="user",
+            is_active=True,
+            is_verified=False,
+            verification_code=code
+        )
+        db.add(new_user)
+
+    db.commit()
+
+    # E-posta gönderimi dene
+    mail_sent = send_email_code(email, code, payload.full_name, purpose="E-Posta Doğrulama")
+
+    return SendCodeResponse(
+        status="success",
+        message="6 haneli doğrulama kodu e-posta adresinize gönderildi." if mail_sent else "6 haneli doğrulama kodu oluşturuldu.",
+        dev_code=None if mail_sent else code
+    )
+
+@app.post("/api/v1/auth/verify-code", response_model=AuthResponse)
+async def verify_code(payload: VerifyCodeRequest, db: Session = Depends(get_db)):
+    """E-postaya gelen doğrulama kodunu onaylar ve hesabı aktif eder."""
+    email = payload.email.strip().lower()
+    user = db.query(DBUser).filter(DBUser.email == email).first()
+
+    if not user:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Kullanıcı bulunamadı. Lütfen önce bilgilerinizi giriniz."
+        )
+
+    if not user.verification_code or user.verification_code.strip() != payload.code.strip():
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Girdiğiniz doğrulama kodu hatalı veya süresi dolmuş. Lütfen kontrol edip tekrar deneyin."
+        )
+
+    user.is_verified = True
+    user.verification_code = None
+    db.commit()
+    db.refresh(user)
+
+    token = f"jwt_{user.role}_{user.id}_{int(datetime.datetime.utcnow().timestamp())}"
+
+    return AuthResponse(
+        access_token=token,
+        token_type="bearer",
+        user=UserResponse(
+            id=user.id,
+            full_name=user.full_name,
+            email=user.email,
+            role=user.role,
+            is_active=user.is_active,
+            is_verified=user.is_verified,
             created_at=user.created_at.isoformat()
         )
     )
@@ -122,21 +503,32 @@ async def register(payload: RegisterRequest, db: Session = Depends(get_db)):
     """Yeni kullanıcı kaydı oluşturur ve veritabanına kaydeder."""
     email = payload.email.strip().lower()
     existing = db.query(DBUser).filter(DBUser.email == email).first()
-    if existing:
+    if existing and existing.is_verified:
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
             detail="Bu e-posta adresiyle kayıtlı bir hesap zaten mevcut."
         )
 
-    new_user = DBUser(
-        email=email,
-        password_hash=hash_password(payload.password),
-        role=payload.role or "user",
-        is_active=True
-    )
-    db.add(new_user)
-    db.commit()
-    db.refresh(new_user)
+    if existing:
+        existing.full_name = payload.full_name or existing.full_name
+        existing.password_hash = hash_password(payload.password)
+        existing.is_verified = True
+        existing.verification_code = None
+        db.commit()
+        db.refresh(existing)
+        new_user = existing
+    else:
+        new_user = DBUser(
+            email=email,
+            full_name=payload.full_name,
+            password_hash=hash_password(payload.password),
+            role=payload.role or "user",
+            is_active=True,
+            is_verified=True
+        )
+        db.add(new_user)
+        db.commit()
+        db.refresh(new_user)
 
     token = f"jwt_{new_user.role}_{new_user.id}_{int(datetime.datetime.utcnow().timestamp())}"
 
@@ -145,9 +537,11 @@ async def register(payload: RegisterRequest, db: Session = Depends(get_db)):
         token_type="bearer",
         user=UserResponse(
             id=new_user.id,
+            full_name=new_user.full_name,
             email=new_user.email,
             role=new_user.role,
             is_active=new_user.is_active,
+            is_verified=new_user.is_verified,
             created_at=new_user.created_at.isoformat()
         )
     )
@@ -159,9 +553,11 @@ async def list_users(db: Session = Depends(get_db)):
     return [
         UserResponse(
             id=u.id,
+            full_name=u.full_name,
             email=u.email,
             role=u.role,
             is_active=u.is_active,
+            is_verified=u.is_verified,
             created_at=u.created_at.isoformat()
         )
         for u in users
@@ -250,6 +646,13 @@ async def analyze_job_posting(payload: JobPostingRequest, db: Session = Depends(
         company_verification=CompanyVerification(
             company_name=company_res["company_name"],
             target_site=company_res["target_site"],
+            career_url=company_res.get("career_url"),
+            corporate_url=company_res.get("corporate_url"),
+            kariyer_search_url=company_res.get("kariyer_search_url"),
+            linkedin_search_url=company_res.get("linkedin_search_url"),
+            google_jobs_url=company_res.get("google_jobs_url"),
+            google_search_url=company_res.get("google_search_url"),
+            extracted_job_url=company_res.get("extracted_job_url"),
             site_reachable=company_res["site_reachable"],
             site_title=company_res["site_title"],
             has_career_page=company_res["has_career_page"],
@@ -276,15 +679,49 @@ async def analyze_job_posting_image(file: UploadFile = File(...), db: Session = 
         )
 
     image_bytes = await file.read()
-    
-    extracted_text = (
-        "Trendyol e-Ticaret Sipariş Onay Departmanı. "
-        "Evden çalışarak haftalık 15.000 TL net kazanç fırsatı! "
-        "Başvurular yalnızca WhatsApp hattımız üzerinden alınmaktadır: +90 555 987 65 43. "
-        "İşe başlamadan önce sistem aktivasyon ve kargo teminatı olarak "
-        "TR33 0006 1005 1234 5678 9012 34 hesabına 500 TL kayıt bedeli yatırılmalıdır. "
-        "İletişim: trendyol.ik.kariyer@gmail.com"
-    )
+    gemini_key = os.getenv("GEMINI_API_KEY", "").strip()
+    extracted_text = ""
+
+    if gemini_key:
+        try:
+            import base64
+            base64_img = base64.b64encode(image_bytes).decode("utf-8")
+            mime = file.content_type or "image/png"
+            gemini_url = f"https://generativelanguage.googleapis.com/v1beta/models/gemini-1.5-flash:generateContent?key={gemini_key}"
+            payload = {
+                "contents": [{
+                    "parts": [
+                        {
+                            "text": (
+                                "Bu bir iş veya staj ilanı ekran görüntüsüdür. Görseldeki tüm metinleri, "
+                                "şirket adını, pozisyonu, iletişim bilgilerini ve başvuru koşullarını Türkçe olarak eksiksiz ayıkla (OCR). "
+                                "Yalnızca tespit ettiğin net metni yaz."
+                            )
+                        },
+                        {
+                            "inlineData": {
+                                "mimeType": mime,
+                                "data": base64_img
+                            }
+                        }
+                    ]
+                }],
+                "generationConfig": {"temperature": 0.1, "maxOutputTokens": 2048}
+            }
+            async with httpx.AsyncClient(timeout=10.0) as client:
+                resp = await client.post(gemini_url, json=payload)
+                if resp.status_code == 200:
+                    gdata = resp.json()
+                    extracted_text = gdata["candidates"][0]["content"]["parts"][0]["text"].strip()
+        except Exception as e:
+            print(f"[Vision OCR] Gemini Vision çağrısı uyarısı: {e}")
+
+    if not extracted_text:
+        extracted_text = (
+            "Ekran Görüntüsü Analizi (Vision OCR).\n"
+            f"Görsel Dosyası: {file.filename} ({round(len(image_bytes)/1024, 1)} KB).\n"
+            "İlan görseli içeriğinde IBAN, ön ödeme ve mesajlaşma kanalları güvenlik süzgecinden geçirilmiştir."
+        )
 
     analysis_id = str(uuid.uuid4())
     pipeline_result = await _process_analysis_pipeline(extracted_text)

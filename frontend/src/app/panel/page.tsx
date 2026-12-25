@@ -16,6 +16,9 @@ import {
   Trash2,
   FileText,
   Clock,
+  Image as ImageIcon,
+  X,
+  Upload,
 } from "lucide-react";
 import { AnalysisService } from "@/services/analysis.service";
 import { HistoryService } from "@/services/history.service";
@@ -26,6 +29,8 @@ import { CONFIG } from "@/lib/config";
 export default function PanelPage() {
   const router = useRouter();
   const [inputText, setInputText] = useState("");
+  const [pastedImage, setPastedImage] = useState<File | null>(null);
+  const [pastedImagePreview, setPastedImagePreview] = useState<string | null>(null);
   const [isAnalyzing, setIsAnalyzing] = useState(false);
   const [recentAnalyses, setRecentAnalyses] = useState<AnalysisResultData[]>([]);
   const [stats, setStats] = useState({
@@ -54,10 +59,51 @@ export default function PanelPage() {
     });
   }, []);
 
+  // Pano (Ctrl+V) ile Ekran Görüntüsü Yakalama
+  const handleProcessPastedImage = (file: File) => {
+    setPastedImage(file);
+    setPastedImagePreview(URL.createObjectURL(file));
+  };
+
+  useEffect(() => {
+    const handleGlobalPaste = (e: ClipboardEvent) => {
+      const items = e.clipboardData?.items;
+      if (items) {
+        for (let i = 0; i < items.length; i++) {
+          if (items[i].type.startsWith("image/")) {
+            const file = items[i].getAsFile();
+            if (file) {
+              e.preventDefault();
+              handleProcessPastedImage(file);
+              break;
+            }
+          }
+        }
+      }
+    };
+
+    window.addEventListener("paste", handleGlobalPaste);
+    return () => window.removeEventListener("paste", handleGlobalPaste);
+  }, []);
+
   const handleQuickAnalyze = async () => {
+    // Eğer yapıştırılmış görsel varsa önce görsel analizini çalıştır
+    if (pastedImage) {
+      setIsAnalyzing(true);
+      try {
+        const result = await AnalysisService.analyzeJobPostingImage(pastedImage);
+        router.push(`/analiz?id=${result.id}`);
+      } catch (err: any) {
+        alert(err.message || "Görsel analizi sırasında bir hata oluştu.");
+      } finally {
+        setIsAnalyzing(false);
+      }
+      return;
+    }
+
     const text = inputText.trim();
     if (!text) {
-      alert("Lütfen analiz edilecek bir ilan metni girin veya yukarıdaki hazır örneklerden birini seçin.");
+      alert("Lütfen analiz edilecek bir ilan metni girin veya ekran görüntüsü yapıştırın (Ctrl+V).");
       return;
     }
     setIsAnalyzing(true);
@@ -73,6 +119,8 @@ export default function PanelPage() {
 
   const handleLoadSample = (sampleText: string) => {
     setInputText(sampleText);
+    setPastedImage(null);
+    setPastedImagePreview(null);
   };
 
   return (
@@ -152,11 +200,63 @@ export default function PanelPage() {
             </div>
           </div>
 
+          {/* Pano'dan Ekran Görüntüsü Yapıştırıldıysa Önizleme */}
+          {pastedImagePreview && (
+            <div className="p-4 rounded-xl bg-emerald-950/20 border border-emerald-500/40 flex items-center justify-between animate-in fade-in">
+              <div className="flex items-center gap-3">
+                <img
+                  src={pastedImagePreview}
+                  alt="Pano Ekran Görüntüsü"
+                  className="w-14 h-14 object-cover rounded-lg border border-emerald-500/30"
+                />
+                <div>
+                  <div className="flex items-center gap-2">
+                    <span className="text-xs font-bold text-white">
+                      {pastedImage?.name || "Pano Ekran Görüntüsü"}
+                    </span>
+                    <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-500/20 text-emerald-300">
+                      Ctrl+V Algılandı
+                    </span>
+                  </div>
+                  <span className="text-[11px] text-zinc-400">
+                    Ekran görüntüsü hazır. Aşağıdaki butona tıklayarak doğrudan OCR ve risk analizini başlatabilirsiniz.
+                  </span>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => {
+                  setPastedImage(null);
+                  setPastedImagePreview(null);
+                }}
+                className="p-1.5 text-zinc-400 hover:text-red-400 cursor-pointer"
+                title="Görseli Kaldır"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+          )}
+
           <div className="relative">
             <textarea
               value={inputText}
               onChange={(e) => setInputText(e.target.value)}
-              placeholder="İncelenmesini istediğiniz iş ilanı metnini buraya yapıştırın..."
+              onPaste={(e) => {
+                const items = e.clipboardData?.items;
+                if (items) {
+                  for (let i = 0; i < items.length; i++) {
+                    if (items[i].type.startsWith("image/")) {
+                      const file = items[i].getAsFile();
+                      if (file) {
+                        e.preventDefault();
+                        handleProcessPastedImage(file);
+                        break;
+                      }
+                    }
+                  }
+                }
+              }}
+              placeholder="İncelenmesini istediğiniz iş ilanı metnini buraya yazın veya ekran görüntüsünü doğrudan Ctrl+V ile yapıştırın..."
               rows={5}
               className="w-full p-4 rounded-xl bg-zinc-900/80 border border-zinc-800 text-xs text-zinc-200 outline-none focus:border-emerald-500/50 transition-colors leading-relaxed"
             />
@@ -167,13 +267,22 @@ export default function PanelPage() {
               <span className="font-mono text-emerald-400">
                 {charCount} karakter
               </span>
+              {pastedImage && (
+                <span className="text-emerald-400 text-[11px] font-semibold flex items-center gap-1">
+                  ✓ 1 Ekran Görüntüsü Ekli
+                </span>
+              )}
             </div>
 
             <div className="flex items-center gap-2">
-              {inputText && (
+              {(inputText || pastedImage) && (
                 <button
                   type="button"
-                  onClick={() => setInputText("")}
+                  onClick={() => {
+                    setInputText("");
+                    setPastedImage(null);
+                    setPastedImagePreview(null);
+                  }}
                   className="px-3 py-1.5 rounded-lg text-zinc-400 hover:text-white text-xs cursor-pointer"
                 >
                   Temizle
@@ -198,7 +307,7 @@ export default function PanelPage() {
                 ) : (
                   <>
                     <Send className="w-3.5 h-3.5" />
-                    <span>İlanı Analiz Et</span>
+                    <span>{pastedImage ? "Ekran Görüntüsünü Analiz Et" : "İlanı Analiz Et"}</span>
                   </>
                 )}
               </button>

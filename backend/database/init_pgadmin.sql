@@ -10,10 +10,15 @@ CREATE EXTENSION IF NOT EXISTS "uuid-ossp";
 -- 2. users (Kullanıcılar ve Roller) Tablosu
 CREATE TABLE IF NOT EXISTS users (
     id VARCHAR(36) PRIMARY KEY,
+    full_name VARCHAR(255) NULL,
     email VARCHAR(255) UNIQUE NOT NULL,
     password_hash VARCHAR(255) NOT NULL,
     role VARCHAR(50) NOT NULL DEFAULT 'user', -- admin, moderator, user, visitor
     is_active BOOLEAN NOT NULL DEFAULT TRUE,
+    is_verified BOOLEAN NOT NULL DEFAULT FALSE,
+    verification_code VARCHAR(10) NULL,
+    failed_login_attempts INTEGER NOT NULL DEFAULT 0,
+    locked_until TIMESTAMP NULL,
     created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
     deleted_at TIMESTAMP NULL
 );
@@ -97,48 +102,56 @@ CREATE INDEX IF NOT EXISTS idx_users_email ON users(email);
 -- ========================================================
 
 -- Admin: admin@ilankontrol.com / Admin123!
-INSERT INTO users (id, email, password_hash, role, is_active, created_at)
+INSERT INTO users (id, full_name, email, password_hash, role, is_active, is_verified, created_at)
 VALUES (
     'usr-admin-01',
+    'Sistem Yöneticisi',
     'admin@ilankontrol.com',
-    '720164627ea7b51b32d2e1ff08a9dd2b62d2ea789fc56e6d1fa08ad7e6bbcb2d',
+    '48c7cdc3f2e5f78a96881f1aedb4311878ff7e9217385d0429343fd4977c0b21',
     'admin',
     TRUE,
+    TRUE,
     CURRENT_TIMESTAMP
-) ON CONFLICT (email) DO NOTHING;
+) ON CONFLICT (email) DO UPDATE SET password_hash = EXCLUDED.password_hash, full_name = EXCLUDED.full_name;
 
 -- Moderatör: moderator@ilankontrol.com / Mod123!
-INSERT INTO users (id, email, password_hash, role, is_active, created_at)
+INSERT INTO users (id, full_name, email, password_hash, role, is_active, is_verified, created_at)
 VALUES (
     'usr-mod-01',
+    'Moderatör Yetkilisi',
     'moderator@ilankontrol.com',
-    '0a84d436ecfe19b2241cfb262d987d3a04a0e3f22c1eb3fa54e580a1c1d85ea1',
+    '9b0001443e8a93717815c0c7fc42c5bf35b7248f68f0f12d739402929e27468e',
     'moderator',
     TRUE,
+    TRUE,
     CURRENT_TIMESTAMP
-) ON CONFLICT (email) DO NOTHING;
+) ON CONFLICT (email) DO UPDATE SET password_hash = EXCLUDED.password_hash, full_name = EXCLUDED.full_name;
 
 -- Kayıtlı Kullanıcı: kullanici@ilankontrol.com / User123!
-INSERT INTO users (id, email, password_hash, role, is_active, created_at)
+INSERT INTO users (id, full_name, email, password_hash, role, is_active, is_verified, created_at)
 VALUES (
     'usr-user-01',
+    'Ahmet Yılmaz',
     'kullanici@ilankontrol.com',
-    'da86ce17bb813dc06ffcb78db2ad7dcf3a8bead53457a419266157fa4c227376',
+    '16a23cbf069f9c716c40ed6b98f492609bf5af5673bf67f0081422b1a4ea2e00',
     'user',
     TRUE,
-    CURRENT_TIMESTAMP
-) ON CONFLICT (email) DO NOTHING;
-
--- Ziyaretçi: ziyaretci@ilankontrol.com / Visitor123!
-INSERT INTO users (id, email, password_hash, role, is_active, created_at)
-VALUES (
-    'usr-visitor-01',
-    'ziyaretci@ilankontrol.com',
-    'e92bb3b715699cba4ba878cf7d8d21b4a3a60a8b65e92c2aa2efee379435bda5',
-    'visitor',
     TRUE,
     CURRENT_TIMESTAMP
-) ON CONFLICT (email) DO NOTHING;
+) ON CONFLICT (email) DO UPDATE SET password_hash = EXCLUDED.password_hash, full_name = EXCLUDED.full_name;
+
+-- Ziyaretçi: ziyaretci@ilankontrol.com / Visitor123!
+INSERT INTO users (id, full_name, email, password_hash, role, is_active, is_verified, created_at)
+VALUES (
+    'usr-visitor-01',
+    'Misafir Ziyaretçi',
+    'ziyaretci@ilankontrol.com',
+    'fea99233e410d93ea0688e670b3fc5c67de49ab71b7af1158cf8a871374ca91a',
+    'visitor',
+    TRUE,
+    TRUE,
+    CURRENT_TIMESTAMP
+) ON CONFLICT (email) DO UPDATE SET password_hash = EXCLUDED.password_hash, full_name = EXCLUDED.full_name;
 
 -- Örnek Model Versiyonu
 INSERT INTO model_versions (id, created_by, version_tag, recall, f1_score, pr_auc, is_active)

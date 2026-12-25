@@ -1,0 +1,173 @@
+name: Build & Publish İlanKontrol Apps (Android, Windows, iOS)
+
+on:
+  push:
+    tags:
+      - "v*"
+  workflow_dispatch:
+    inputs:
+      tag_name:
+        description: "Release sürüm etiketi (ör. v1.0.0)"
+        required: true
+        default: "v1.0.0"
+      api_base_url:
+        description: "Sabit Backend API URL (ör. https://ilankontrol-api.onrender.com)"
+        required: false
+        default: ""
+
+permissions:
+  contents: write
+
+jobs:
+  build-android:
+    name: Android APK Derle
+    runs-on: ubuntu-latest
+    steps:
+      - name: Depoyu indir
+        uses: actions/checkout@v4
+
+      - name: Java 17 kur
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Flutter kur
+        uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+
+      - name: Bağımlılıkları yükle
+        working-directory: mobile
+        run: flutter pub get
+
+      - name: Android Release APK derle
+        working-directory: mobile
+        env:
+          API_URL: ${{ inputs.api_base_url }}
+        run: |
+          if [ -n "$API_URL" ]; then
+            flutter build apk --release --dart-define=API_BASE_URL="$API_URL"
+          else
+            flutter build apk --release
+          fi
+          cp build/app/outputs/flutter-apk/app-release.apk IlanKontrol-Android.apk
+
+      - name: Android APK yükle
+        uses: actions/upload-artifact@v4
+        with:
+          name: android-apk
+          path: mobile/IlanKontrol-Android.apk
+
+  build-windows:
+    name: Windows Masaüstü Derle
+    runs-on: windows-latest
+    steps:
+      - name: Depoyu indir
+        uses: actions/checkout@v4
+
+      - name: Flutter kur
+        uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+
+      - name: Bağımlılıkları yükle
+        working-directory: mobile
+        run: flutter pub get
+
+      - name: Windows Release derle ve paketle
+        working-directory: mobile
+        shell: pwsh
+        env:
+          API_URL: ${{ inputs.api_base_url }}
+        run: |
+          if ($env:API_URL) {
+            flutter build windows --release --dart-define="API_BASE_URL=$env:API_URL"
+          } else {
+            flutter build windows --release
+          }
+          Compress-Archive -Path "build\windows\x64\runner\Release\*" -DestinationPath "IlanKontrol-Windows.zip" -Force
+
+      - name: Windows ZIP yükle
+        uses: actions/upload-artifact@v4
+        with:
+          name: windows-zip
+          path: mobile/IlanKontrol-Windows.zip
+
+  build-ios:
+    name: iOS IPA Derle (macOS)
+    runs-on: macos-latest
+    steps:
+      - name: Depoyu indir
+        uses: actions/checkout@v4
+
+      - name: Flutter kur
+        uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+
+      - name: Bağımlılıkları yükle
+        working-directory: mobile
+        run: flutter pub get
+
+      - name: iOS Unsigned IPA derle
+        working-directory: mobile
+        env:
+          API_URL: ${{ inputs.api_base_url }}
+        run: |
+          if [ -n "$API_URL" ]; then
+            flutter build ios --release --no-codesign --dart-define=API_BASE_URL="$API_URL"
+          else
+            flutter build ios --release --no-codesign
+          fi
+          mkdir -p Payload
+          cp -r build/ios/iphoneos/Runner.app Payload/
+          zip -r -9 IlanKontrol-iOS.ipa Payload
+
+      - name: iOS IPA yükle
+        uses: actions/upload-artifact@v4
+        with:
+          name: ios-ipa
+          path: mobile/IlanKontrol-iOS.ipa
+
+  publish-release:
+    name: GitHub Release Yayınla
+    needs: [build-android, build-windows, build-ios]
+    if: always() && (needs.build-android.result == 'success' || needs.build-windows.result == 'success' || needs.build-ios.result == 'success')
+    runs-on: ubuntu-latest
+    steps:
+      - name: Tüm platform paketlerini indir
+        uses: actions/download-artifact@v4
+        with:
+          path: release-assets
+          merge-multiple: true
+
+      - name: Yayınlanan dosyaları listele
+        run: ls -lh release-assets
+
+      - name: Sürüm etiketini belirle
+        id: tag
+        run: |
+          if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
+            echo "name=${{ inputs.tag_name }}" >> $GITHUB_OUTPUT
+          else
+            echo "name=${GITHUB_REF#refs/tags/}" >> $GITHUB_OUTPUT
+          fi
+
+      - name: GitHub Release oluştur / güncelle
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ steps.tag.outputs.name }}
+          name: "İlanKontrol ${{ steps.tag.outputs.name }}"
+          generate_release_notes: true
+          body: |
+            ### İlanKontrol Çoklu Platform Sürümü (${{ steps.tag.outputs.name }})
+
+            - **Android:** `IlanKontrol-Android.apk` — Doğrudan Android telefonlara kurulabilir.
+            - **Windows Masaüstü:** `IlanKontrol-Windows.zip` — ZIP'ten çıkarıp `ilankontrol_mobile.exe` ile çalıştırın.
+            - **iOS (Unsigned):** `IlanKontrol-iOS.ipa` — AltStore / Sideloadly ile iPhone'a kurulabilir.
+          files: |
+            release-assets/*

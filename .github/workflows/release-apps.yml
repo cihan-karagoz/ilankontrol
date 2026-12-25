@@ -13,7 +13,7 @@ on:
       api_base_url:
         description: "Sabit Backend API URL (ör. https://ilankontrol-api.onrender.com)"
         required: false
-        default: ""
+        default: "https://ilankontrol-api.onrender.com"
 
 permissions:
   contents: write

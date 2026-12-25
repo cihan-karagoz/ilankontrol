@@ -4,7 +4,7 @@ export const RELEASE_CONFIG = {
    * Can be overridden via NEXT_PUBLIC_GITHUB_REPO in .env.local / Vercel / Render,
    * or live in the browser via ?repo=owner/repo
    */
-  githubRepo: process.env.NEXT_PUBLIC_GITHUB_REPO || "KULLANICI_ADIN/ilankontrol",
+  githubRepo: process.env.NEXT_PUBLIC_GITHUB_REPO || "cihan-karagoz/ilankontrol",
 
   /** Expected asset filenames published to GitHub Releases */
   assets: {

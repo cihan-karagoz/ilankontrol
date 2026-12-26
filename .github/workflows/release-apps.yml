@@ -26,11 +26,11 @@ jobs:
       - name: Depoyu indir
         uses: actions/checkout@v4
 
-      - name: Java 17 kur
+      - name: Java 21 kur
         uses: actions/setup-java@v4
         with:
           distribution: temurin
-          java-version: "17"
+          java-version: "21"
 
       - name: Flutter kur
         uses: subosito/flutter-action@v2

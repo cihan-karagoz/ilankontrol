@@ -63,8 +63,10 @@ Thumbs.db
 *.swp
 *.swo
 
-# Archives & Flutter build outputs
+# Archives & Flutter/Desktop build outputs
 *.tar.gz
 *.apk
 mobile/build/
 mobile/.dart_tool/
+desktop/node_modules/
+desktop/dist/

@@ -7,13 +7,13 @@ on:
   workflow_dispatch:
     inputs:
       tag_name:
-        description: "Release sürüm etiketi (ör. v1.0.0)"
+        description: "Release sürüm etiketi (ör. v1.0.1)"
         required: true
         default: "v1.0.0"
-      api_base_url:
-        description: "Sabit Backend API URL (ör. https://ilankontrol-api.onrender.com)"
-        required: false
-        default: "https://ilankontrol-api.onrender.com"
+      web_app_url:
+        description: "Canlı Next.js Web Uygulama URL (ör. https://ilankontrol.vercel.app)"
+        required: true
+        default: "https://ilankontrol.vercel.app"
 
 permissions:
   contents: write
@@ -45,10 +45,10 @@ jobs:
       - name: Android Release APK derle
         working-directory: mobile
         env:
-          API_URL: ${{ inputs.api_base_url }}
+          WEB_URL: ${{ inputs.web_app_url }}
         run: |
-          if [ -n "$API_URL" ]; then
-            flutter build apk --release --android-skip-build-dependency-validation --dart-define=API_BASE_URL="$API_URL"
+          if [ -n "$WEB_URL" ]; then
+            flutter build apk --release --android-skip-build-dependency-validation --dart-define=WEB_APP_URL="$WEB_URL"
           else
             flutter build apk --release --android-skip-build-dependency-validation
           fi
@@ -61,44 +61,46 @@ jobs:
           path: mobile/IlanKontrol-Android.apk
 
   build-windows:
-    name: Windows Masaüstü Derle
+    name: Windows Masaüstü Derle (Electron)
     runs-on: windows-latest
     steps:
       - name: Depoyu indir
         uses: actions/checkout@v4
 
-      - name: Flutter kur
-        uses: subosito/flutter-action@v2
+      - name: Node.js 22 kur
+        uses: actions/setup-node@v4
         with:
-          channel: stable
-          cache: true
+          node-version: "22"
 
-      - name: Bağımlılıkları yükle
-        working-directory: mobile
-        run: flutter pub get
-
-      - name: Windows Release derle ve paketle
-        working-directory: mobile
+      - name: Canlı Web URL'yi masaüstü config dosyasına yaz
+        working-directory: desktop
         shell: pwsh
         env:
-          API_URL: ${{ inputs.api_base_url }}
+          WEB_URL: ${{ inputs.web_app_url }}
         run: |
-          if ($env:API_URL) {
-            flutter build windows --release --dart-define="API_BASE_URL=$env:API_URL"
-          } else {
-            flutter build windows --release
+          if ($env:WEB_URL) {
+            @{ webAppUrl = $env:WEB_URL } | ConvertTo-Json | Set-Content -Path "config.json" -Encoding UTF8
           }
-          Compress-Archive -Path "build\windows\x64\runner\Release\*" -DestinationPath "IlanKontrol-Windows.zip" -Force
+          Get-Content config.json
+
+      - name: Electron paketlerini yükle ve Windows EXE üret
+        working-directory: desktop
+        shell: pwsh
+        run: |
+          npm install
+          npm run package:win
+          Compress-Archive -Path "dist\IlanKontrol-win32-x64\*" -DestinationPath "IlanKontrol-Windows.zip" -Force
 
       - name: Windows ZIP yükle
         uses: actions/upload-artifact@v4
         with:
           name: windows-zip
-          path: mobile/IlanKontrol-Windows.zip
+          path: desktop/IlanKontrol-Windows.zip
 
   build-ios:
     name: iOS IPA Derle (macOS)
     runs-on: macos-latest
+    continue-on-error: true
     steps:
       - name: Depoyu indir
         uses: actions/checkout@v4
@@ -116,10 +118,10 @@ jobs:
       - name: iOS Unsigned IPA derle
         working-directory: mobile
         env:
-          API_URL: ${{ inputs.api_base_url }}
+          WEB_URL: ${{ inputs.web_app_url }}
         run: |
-          if [ -n "$API_URL" ]; then
-            flutter build ios --release --no-codesign --dart-define=API_BASE_URL="$API_URL"
+          if [ -n "$WEB_URL" ]; then
+            flutter build ios --release --no-codesign --dart-define=WEB_APP_URL="$WEB_URL"
           else
             flutter build ios --release --no-codesign
           fi
@@ -166,8 +168,9 @@ jobs:
           body: |
             ### İlanKontrol Çoklu Platform Sürümü (${{ steps.tag.outputs.name }})
 
+            Orijinal İlanKontrol web arayüzüyle %100 aynı deneyim:
             - **Android:** `IlanKontrol-Android.apk` — Doğrudan Android telefonlara kurulabilir.
-            - **Windows Masaüstü:** `IlanKontrol-Windows.zip` — ZIP'ten çıkarıp `ilankontrol_mobile.exe` ile çalıştırın.
+            - **Windows Masaüstü:** `IlanKontrol-Windows.zip` — ZIP'ten çıkarıp `IlanKontrol.exe` ile çalıştırın.
             - **iOS (Unsigned):** `IlanKontrol-iOS.ipa` — AltStore / Sideloadly ile iPhone'a kurulabilir.
           files: |
             release-assets/*

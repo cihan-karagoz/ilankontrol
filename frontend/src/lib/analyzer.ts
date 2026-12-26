@@ -41,9 +41,10 @@ export interface AnalysisResult {
   extractedTextFromImage?: string;
 }
 
-// FastAPI Backend URL (Local dev)
-const BACKEND_API_URL = "http://127.0.0.1:8000/api/v1/analyze";
-const BACKEND_IMAGE_API_URL = "http://127.0.0.1:8000/api/v1/analyze-image";
+// FastAPI Backend URL
+const BACKEND_ROOT = process.env.NEXT_PUBLIC_API_URL || "https://ilankontrol-api.onrender.com";
+const BACKEND_API_URL = `${BACKEND_ROOT}/api/v1/analyze`;
+const BACKEND_IMAGE_API_URL = `${BACKEND_ROOT}/api/v1/analyze-image`;
 
 /**
  * FastAPI Backend'e (Python AI Ajanı + Şirket Web Sitesi Denetleyicisi) istek atar.
@@ -304,7 +305,7 @@ export async function submitReportAsync(payload: {
   userId?: string;
 }): Promise<boolean> {
   try {
-    const res = await fetch("http://127.0.0.1:8000/api/v1/report", {
+    const res = await fetch(`${BACKEND_ROOT}/api/v1/report`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
@@ -332,7 +333,7 @@ export async function submitFeedbackAsync(payload: {
   userId?: string;
 }): Promise<boolean> {
   try {
-    const res = await fetch("http://127.0.0.1:8000/api/v1/feedback", {
+    const res = await fetch(`${BACKEND_ROOT}/api/v1/feedback`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
@@ -355,7 +356,7 @@ export async function submitFeedbackAsync(payload: {
  */
 export async function fetchStatisticsAsync() {
   try {
-    const res = await fetch("http://127.0.0.1:8000/api/v1/stats");
+    const res = await fetch(`${BACKEND_ROOT}/api/v1/stats`);
     if (res.ok) {
       return await res.json();
     }
@@ -379,7 +380,7 @@ export async function fetchStatisticsAsync() {
  */
 export async function fetchReportsAsync() {
   try {
-    const res = await fetch("http://127.0.0.1:8000/api/v1/reports");
+    const res = await fetch(`${BACKEND_ROOT}/api/v1/reports`);
     if (res.ok) {
       const data = await res.json();
       return data.reports;
@@ -395,7 +396,7 @@ export async function fetchReportsAsync() {
  */
 export async function updateReportStatusAsync(reportId: string, status: "Approved" | "Rejected") {
   try {
-    const res = await fetch(`http://127.0.0.1:8000/api/v1/reports/${reportId}`, {
+    const res = await fetch(`${BACKEND_ROOT}/api/v1/reports/${reportId}`, {
       method: "PATCH",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ status }),

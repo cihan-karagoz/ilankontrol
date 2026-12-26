@@ -585,7 +585,7 @@ export default function DownloadCenterPage() {
                 <ol className="list-decimal list-inside space-y-1.5 text-zinc-400 leading-relaxed">
                   <li><strong>Windows Masaüstü İndir</strong> ile ZIP arşivini indir.</li>
                   <li>Sağ tık → <strong>Tümünü Ayıkla</strong> ile klasöre çıkar.</li>
-                  <li>İçindeki <code className="text-zinc-200">ilankontrol_mobile.exe</code> dosyasına çift tıkla.</li>
+                  <li>İçindeki <code className="text-zinc-200">IlanKontrol.exe</code> dosyasına çift tıkla.</li>
                 </ol>
               </div>
 

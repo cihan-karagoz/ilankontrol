@@ -26,6 +26,7 @@ function createWindow() {
     minWidth: 960,
     minHeight: 640,
     title: "İlanKontrol",
+    icon: path.join(__dirname, "icon.ico"),
     backgroundColor: "#000000",
     autoHideMenuBar: true,
     webPreferences: {

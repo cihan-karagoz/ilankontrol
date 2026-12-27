@@ -6,8 +6,9 @@ export const metadata: Metadata = {
   description: "Şüpheli iş ve staj ilanlarını yapay zeka ve otonom şirket doğrulama ajanı ile analiz edin.",
   manifest: "/manifest.json",
   icons: {
-    icon: "/icon.svg",
-    apple: "/icon.svg",
+    icon: "/icon.png",
+    shortcut: "/favicon.ico",
+    apple: "/apple-touch-icon.png",
   },
   appleWebApp: {
     capable: true,

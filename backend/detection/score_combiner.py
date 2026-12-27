@@ -8,7 +8,7 @@ def combine_all_scores(
 ) -> Dict[str, Any]:
     """
     Kural Motoru, ML Modeli, BERT Katmanı ve Şirket Web Sitesi AI Ajanı
-    çıktılarını birleştirip 0-100 Nihai Risk Skoru üretir (FR-04, FR-05).
+    çıktılarını birleştirip 0-10 Nihai Risk Skoru üretir (FR-04, FR-05).
     """
     rule_score = rule_res.get("rule_score", 0)
     ml_score = ml_res.get("ml_score", 0)
@@ -16,28 +16,24 @@ def combine_all_scores(
     company_penalty = company_res.get("risk_penalty", 0)
     is_spoofing = company_res.get("is_spoofing", False)
 
-    # Ağırlıklı kombinasyon:
-    # Kural Motoru: %35
-    # ML Modeli: %20
-    # BERT Katmanı: %20
-    # Şirket / Web Sitesi AI Doğrulaması: %25
-    weighted_score = (
+    # Ağırlıklı kombinasyon (iç hesap 0-100, çıktı 0.0-10.0 ölçeğine dönüştürülür):
+    weighted_score_100 = (
         (rule_score * 0.35) +
         (ml_score * 0.20) +
         (bert_score * 0.20) +
         (company_penalty * 0.25)
     )
 
-    # Eğer AI Ajanı kurumsal marka taklidi (spoofing) tespit ettiyse taban risk en az 75 olur
+    # Eğer AI Ajanı kurumsal marka taklidi (spoofing) tespit ettiyse taban risk en az 7.5/10 olur
     if is_spoofing:
-        weighted_score = max(75.0, weighted_score + 20)
+        weighted_score_100 = max(75.0, weighted_score_100 + 20)
 
-    final_score = int(round(min(100.0, max(0.0, weighted_score))))
+    final_score = round(min(10.0, max(0.0, weighted_score_100 / 10.0)), 1)
 
-    # FR-05: Risk Kategorizasyonu
-    if final_score >= 70:
+    # FR-05: Risk Kategorizasyonu (0-10 ölçeği)
+    if final_score >= 7.0:
         risk_label = "High"
-    elif final_score >= 40:
+    elif final_score >= 4.0:
         risk_label = "Medium"
     else:
         risk_label = "Low"
@@ -75,10 +71,10 @@ def combine_all_scores(
         "final_score": final_score,
         "risk_label": risk_label,
         "breakdown": {
-            "rule_score": rule_score,
-            "ml_score": ml_score,
-            "bert_score": bert_score,
-            "company_penalty": company_penalty,
+            "rule_score": round(min(10.0, max(0.0, rule_score / 10.0)), 1),
+            "ml_score": round(min(10.0, max(0.0, ml_score / 10.0)), 1),
+            "bert_score": round(min(10.0, max(0.0, bert_score / 10.0)), 1),
+            "company_penalty": round(min(10.0, max(0.0, company_penalty / 10.0)), 1),
             "transformer_available": bert_res.get("available", True)
         },
         "company_verification": company_res,

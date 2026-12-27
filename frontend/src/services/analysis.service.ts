@@ -2,6 +2,13 @@ import { apiClient, ApiError } from "@/lib/api-client";
 import { CONFIG } from "@/lib/config";
 import { MOCK_SCENARIOS, AnalysisResultData, AnalysisWarning, CompanyVerificationData } from "@/mocks/demo-data";
 import { resolveCompanyAndLinks } from "@/app/api/analyze/route";
+import { HistoryService } from "@/services/history.service";
+
+function toTenScale(raw: number): number {
+  if (typeof raw !== "number" || Number.isNaN(raw)) return 0;
+  const val = raw > 10 ? raw / 10 : raw;
+  return Math.max(0, Math.min(10, Math.round(val * 10) / 10));
+}
 
 export interface AnalyzePayload {
   text: string;
@@ -264,7 +271,7 @@ export const AnalysisService = {
               : "ŞÜPHELİ / ANONİM KİMLİK: İlan veren şirketin bağımsız olarak teyit edilebilen kurumsal bir web varlığı bulunamadı.")
       };
 
-      const score = Math.max(0, Math.min(100, Math.round(response.final_score ?? response.risk_score ?? 0)));
+      const score = toTenScale(Number(response.final_score ?? response.risk_score ?? 0));
       let riskLevel: "low" | "medium" | "high" = "low";
       let riskLabelTr: "Düşük Risk" | "Orta Risk" | "Yüksek Risk" = "Düşük Risk";
 
@@ -308,9 +315,12 @@ export const AnalysisService = {
         risk_label_tr: riskLabelTr,
         warnings,
         company_verification: enrichedCompanyVerification,
-        rule_score: response.breakdown?.rule_score ?? score,
-        ml_score: response.breakdown?.ml_score ?? score,
-        bert_score: response.breakdown?.bert_score,
+        rule_score: toTenScale(Number(response.breakdown?.rule_score ?? score)),
+        ml_score: toTenScale(Number(response.breakdown?.ml_score ?? score)),
+        bert_score:
+          response.breakdown?.bert_score !== undefined
+            ? toTenScale(Number(response.breakdown.bert_score))
+            : undefined,
         model_version: response.model_version || "Otonom AI Web Doğrulayıcı",
         analyzed_at: response.evaluated_at || new Date().toISOString(),
         posting_text: text,
@@ -372,10 +382,15 @@ export const AnalysisService = {
     }
 
     if (data) {
-      const score = Math.max(0, Math.min(100, Math.round(data.final_score ?? data.risk_score ?? 85)));
-      const riskLevel: "low" | "medium" | "high" = score >= 70 ? "high" : score >= 40 ? "medium" : "low";
+      const score = toTenScale(Number(data.final_score ?? data.risk_score ?? 8.5));
+      const riskLevel: "low" | "medium" | "high" =
+        score >= CONFIG.RISK_THRESHOLDS.HIGH_MIN
+          ? "high"
+          : score > CONFIG.RISK_THRESHOLDS.LOW_MAX
+          ? "medium"
+          : "low";
       const riskLabelTr: "Düşük Risk" | "Orta Risk" | "Yüksek Risk" =
-        score >= 70 ? "Yüksek Risk" : score >= 40 ? "Orta Risk" : "Düşük Risk";
+        riskLevel === "high" ? "Yüksek Risk" : riskLevel === "medium" ? "Orta Risk" : "Düşük Risk";
 
       const warnings: AnalysisWarning[] = (data.warnings || data.reasons || []).map((r: any) => ({
         code: r.code || r.id?.toUpperCase() || "OCR_WARNING",
@@ -394,9 +409,12 @@ export const AnalysisService = {
         risk_label_tr: riskLabelTr,
         warnings: warnings,
         company_verification: data.company_verification,
-        rule_score: data.rule_score ?? data.breakdown?.rule_score ?? 80,
-        ml_score: data.ml_score ?? data.breakdown?.ml_score ?? 85,
-        bert_score: data.bert_score ?? data.breakdown?.bert_score,
+        rule_score: toTenScale(Number(data.rule_score ?? data.breakdown?.rule_score ?? score)),
+        ml_score: toTenScale(Number(data.ml_score ?? data.breakdown?.ml_score ?? score)),
+        bert_score:
+          (data.bert_score ?? data.breakdown?.bert_score) !== undefined
+            ? toTenScale(Number(data.bert_score ?? data.breakdown?.bert_score))
+            : undefined,
         model_version: data.model_version || "Vision-OCR",
         analyzed_at: data.evaluated_at || new Date().toISOString(),
         posting_text: data.extracted_text || data.posting_text || "",
@@ -595,11 +613,16 @@ export const AnalysisService = {
       llm_powered: false
     };
 
-    const finalScore = Math.min(100, Math.max(5, score));
+    const finalScore100 = Math.min(100, Math.max(5, score));
+    const finalScore = toTenScale(finalScore100);
     const riskLevel: "low" | "medium" | "high" =
-      finalScore >= 70 ? "high" : finalScore >= 40 ? "medium" : "low";
+      finalScore >= CONFIG.RISK_THRESHOLDS.HIGH_MIN
+        ? "high"
+        : finalScore > CONFIG.RISK_THRESHOLDS.LOW_MAX
+        ? "medium"
+        : "low";
     const riskLabelTr =
-      finalScore >= 70 ? "Yüksek Risk" : finalScore >= 40 ? "Orta Risk" : "Düşük Risk";
+      riskLevel === "high" ? "Yüksek Risk" : riskLevel === "medium" ? "Orta Risk" : "Düşük Risk";
 
     const result: AnalysisResultData = {
       id: `local-${Date.now()}`,
@@ -612,7 +635,7 @@ export const AnalysisService = {
       warnings,
       company_verification: companyVerification,
       rule_score: finalScore,
-      ml_score: Math.max(5, finalScore - 5),
+      ml_score: toTenScale(Math.max(5, finalScore100 - 5)),
       bert_score: finalScore,
       model_version: "Otonom AI Web Doğrulayıcı",
       analyzed_at: new Date().toLocaleTimeString("tr-TR"),
@@ -625,13 +648,6 @@ export const AnalysisService = {
   },
 
   saveToLocalHistory(res: AnalysisResultData) {
-    if (typeof window === "undefined") return;
-    try {
-      const existing = JSON.parse(localStorage.getItem("ilankontrol_history") || "[]");
-      const updated = [res, ...existing.filter((item: any) => item.id !== res.id)].slice(0, 50);
-      localStorage.setItem("ilankontrol_history", JSON.stringify(updated));
-    } catch (e) {
-      console.warn("History save error:", e);
-    }
+    HistoryService.saveAnalysis(res);
   },
 };

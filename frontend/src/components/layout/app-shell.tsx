@@ -289,7 +289,7 @@ export function AppShell({ children, pageTitle, pageSubtitle }: AppShellProps) {
 
       {/* Alt Bilgi (Footer) */}
       <footer className="w-full border-t border-zinc-900 bg-black py-4 px-4 md:px-8 text-center text-xs text-zinc-500">
-        <span>İlanKontrol v1.0 — Software Engineering | Beyza Nur Kurt · Merve Erkan · Beyzanur Özkan · Cihan Karagöz | Danışman: Dr. Mehmet Said Nur Yağmahan</span>
+        <span>© 2026 İlanKontrol — Yapay Zeka Destekli Şüpheli İlan Analiz Platformu</span>
       </footer>
 
     </div>

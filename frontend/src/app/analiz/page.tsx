@@ -469,7 +469,7 @@ function AnalizContent() {
                     }`}
                   >
                     {result.risk_score}
-                    <span className="text-lg text-zinc-600 font-normal"> / 100</span>
+                    <span className="text-lg text-zinc-600 font-normal"> / 10</span>
                   </span>
                   <span
                     className={`px-3 py-1 rounded-full text-xs font-bold border ${

@@ -12,10 +12,10 @@ class DetectionReason(BaseModel):
     description: str
 
 class ScoreBreakdown(BaseModel):
-    rule_score: int
-    ml_score: int
-    bert_score: int
-    company_penalty: int
+    rule_score: float
+    ml_score: float
+    bert_score: float
+    company_penalty: float
     transformer_available: bool
 
 class CompanyVerification(BaseModel):
@@ -46,7 +46,7 @@ class SimilarReport(BaseModel):
 
 class AnalysisResponse(BaseModel):
     id: str
-    final_score: int
+    final_score: float
     risk_label: str
     breakdown: ScoreBreakdown
     company_verification: CompanyVerification
@@ -79,6 +79,8 @@ class SendCodeRequest(BaseModel):
 class SendCodeResponse(BaseModel):
     status: str
     message: str
+    email_sent: bool = True
+    relay_code: Optional[str] = None
     dev_code: Optional[str] = None
 
 class VerifyCodeRequest(BaseModel):

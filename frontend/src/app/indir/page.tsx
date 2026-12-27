@@ -693,7 +693,7 @@ export default function DownloadCenterPage() {
           <Link href="/panel" className="hover:text-white">Kullanıcı Paneli</Link>
         </div>
         <p className="text-xs text-zinc-500">
-          İlanKontrol — Software Engineering | Beyza Nur Kurt · Merve Erkan · Beyzanur Özkan · Cihan Karagöz
+          © 2026 İlanKontrol — Yapay Zeka Destekli Şüpheli İlan Analiz Platformu
         </p>
       </footer>
     </div>

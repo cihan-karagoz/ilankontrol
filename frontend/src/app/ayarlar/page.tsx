@@ -14,6 +14,7 @@ import {
   AlertTriangle,
 } from "lucide-react";
 import { AuthService, UserProfile } from "@/services/auth.service";
+import { HistoryService } from "@/services/history.service";
 
 export default function AyarlarPage() {
   const router = useRouter();
@@ -36,8 +37,8 @@ export default function AyarlarPage() {
 
   const handleDeleteAccount = () => {
     if (confirm("Hesabınızı ve tüm kişisel verilerinizi kalıcı olarak silmek istediğinizden emin misiniz? (NFR-07)")) {
-      localStorage.removeItem("ilankontrol_auth");
-      localStorage.removeItem("ilankontrol_history");
+      HistoryService.clearAll();
+      AuthService.logout();
       alert("Hesabınız ve tüm verileriniz başarıyla silindi.");
       router.push("/");
     }

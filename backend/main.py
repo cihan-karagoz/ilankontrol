@@ -18,7 +18,7 @@ from email.utils import formataddr
 from email.mime.text import MIMEText
 from email.mime.multipart import MIMEMultipart
 from typing import List, Dict, Any, Optional
-from fastapi import FastAPI, HTTPException, status, UploadFile, File, Form, Depends
+from fastapi import FastAPI, HTTPException, Request, status, UploadFile, File, Form, Depends
 from fastapi.responses import JSONResponse
 from fastapi.middleware.cors import CORSMiddleware
 from sqlalchemy.orm import Session
@@ -105,70 +105,121 @@ async def health_check():
 # 🔐 KİMLİK DOĞRULAMA (AUTH) & E-POSTA
 # ==========================================
 
+MAIL_RELAY_SECRET = os.getenv("MAIL_RELAY_SECRET", "ilankontrol_relay_2026")
+
 def send_email_code(to_email: str, code: str, full_name: Optional[str] = None, purpose: str = "E-Posta Doğrulama") -> bool:
-    """E-posta ile 6 haneli doğrulama/sıfırlama kodu gönderir. SMTP ayarları yoksa konsola yazar."""
+    """E-posta ile 6 haneli doğrulama/sıfırlama kodu gönderir.
+    Öncelik sırası: 1) Brevo HTTPS API, 2) Resend HTTPS API, 3) SMTP (587 STARTTLS -> 465 SSL).
+    """
     smtp_host = (os.getenv("SMTP_HOST") or "").strip()
     smtp_port = int((os.getenv("SMTP_PORT") or "587").strip())
     smtp_user = (os.getenv("SMTP_USER") or "").strip()
     smtp_pass = (os.getenv("SMTP_PASS") or "").replace(" ", "").strip()
     sender_email = (os.getenv("SMTP_FROM") or smtp_user or "noreply@ilankontrol.com").strip()
+    brevo_api_key = (os.getenv("BREVO_API_KEY") or "").strip()
+    resend_api_key = (os.getenv("RESEND_API_KEY") or "").strip()
+
+    subject_text = f"İlanKontrol - {purpose} Kodunuz: {code}"
+    plain_text = (
+        f"Merhaba {full_name or 'Degerli Kullanicimiz'},\n\n"
+        f"IlanKontrol {purpose} kodunuz: {code}\n"
+        f"Bu kod 10 dakika boyunca gecerlidir.\n"
+    )
+    html = f"""
+    <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto; padding: 24px; border: 1px solid #e2e8f0; border-radius: 12px; background-color: #ffffff;">
+        <div style="text-align: center; margin-bottom: 20px;">
+            <h2 style="color: #059669; margin: 0;">İlanKontrol</h2>
+            <p style="color: #64748b; font-size: 14px; margin-top: 4px;">Güvenli İş İlanı Analiz Platformu</p>
+        </div>
+        <p style="color: #1e293b; font-size: 16px;">Merhaba <strong>{full_name or 'Değerli Kullanıcımız'}</strong>,</p>
+        <p style="color: #475569; font-size: 15px; line-height: 1.5;">{purpose} işleminizi tamamlamak için aşağıdaki tek kullanımlık 6 haneli güvenlik kodunu kullanın:</p>
+        <div style="font-size: 34px; font-weight: bold; letter-spacing: 8px; color: #047857; background: #ecfdf5; padding: 18px; text-align: center; border-radius: 8px; margin: 24px 0; border: 1px dashed #10b981;">
+            {code}
+        </div>
+        <p style="color: #64748b; font-size: 13px;">Bu kodu güvenliğiniz için kimseyle paylaşmayın. Kod 10 dakika boyunca geçerlidir.</p>
+        <hr style="border: none; border-top: 1px solid #e2e8f0; margin: 20px 0;" />
+        <p style="color: #94a3b8; font-size: 12px; text-align: center;">Eğer bu işlemi siz başlatmadıysanız bu e-postayı dikkate almayınız.</p>
+    </div>
+    """
+
+    # 1. Brevo HTTPS API (Port 443 — Render Free Tier'da engellenmez)
+    if brevo_api_key:
+        try:
+            import httpx
+            res = httpx.post(
+                "https://api.brevo.com/v3/smtp/email",
+                headers={"api-key": brevo_api_key, "Content-Type": "application/json"},
+                json={
+                    "sender": {"name": "İlanKontrol", "email": sender_email},
+                    "to": [{"email": to_email, "name": full_name or to_email}],
+                    "subject": subject_text,
+                    "htmlContent": html,
+                    "textContent": plain_text,
+                },
+                timeout=15.0,
+            )
+            if 200 <= res.status_code < 300:
+                print(f"[E-POSTA BAŞARILI - BREVO] {to_email} adresine {purpose} kodu gönderildi!")
+                return True
+            print(f"[E-POSTA HATA - BREVO] HTTP {res.status_code}: {res.text[:200]}")
+        except Exception as e:
+            print(f"[E-POSTA HATA - BREVO] {type(e).__name__}: {e}")
+
+    # 2. Resend HTTPS API (Port 443)
+    if resend_api_key:
+        try:
+            import httpx
+            res = httpx.post(
+                "https://api.resend.com/emails",
+                headers={"Authorization": f"Bearer {resend_api_key}", "Content-Type": "application/json"},
+                json={
+                    "from": os.getenv("RESEND_FROM", "İlanKontrol <onboarding@resend.dev>"),
+                    "to": [to_email],
+                    "subject": subject_text,
+                    "html": html,
+                    "text": plain_text,
+                },
+                timeout=15.0,
+            )
+            if 200 <= res.status_code < 300:
+                print(f"[E-POSTA BAŞARILI - RESEND] {to_email} adresine {purpose} kodu gönderildi!")
+                return True
+            print(f"[E-POSTA HATA - RESEND] HTTP {res.status_code}: {res.text[:200]}")
+        except Exception as e:
+            print(f"[E-POSTA HATA - RESEND] {type(e).__name__}: {e}")
 
     if not smtp_host or not smtp_user or not smtp_pass:
-        print(f"\n=======================================================")
-        print(f"📩 [{purpose.upper()} KODU]")
-        print(f"   Alıcı: {to_email}")
-        print(f"   İsim : {full_name or 'Kullanıcı'}")
-        print(f"   KOD  : {code}")
-        print(f"=======================================================\n")
+        print(f"[E-POSTA UYARI] SMTP/API ayarları eksik ({to_email}).")
         return False
 
-    try:
-        msg = MIMEMultipart("alternative")
-        msg["Subject"] = str(Header(f"İlanKontrol - {purpose} Kodunuz: {code}", "utf-8"))
-        msg["From"] = formataddr((str(Header("IlanKontrol", "utf-8")), sender_email))
-        msg["To"] = to_email
+    msg = MIMEMultipart("alternative")
+    msg["Subject"] = str(Header(subject_text, "utf-8"))
+    msg["From"] = formataddr((str(Header("IlanKontrol", "utf-8")), sender_email))
+    msg["To"] = to_email
+    msg.attach(MIMEText(plain_text, "plain", "utf-8"))
+    msg.attach(MIMEText(html, "html", "utf-8"))
 
-        plain_text = (
-            f"Merhaba {full_name or 'Degerli Kullanicimiz'},\n\n"
-            f"IlanKontrol {purpose} kodunuz: {code}\n"
-            f"Bu kod 10 dakika boyunca gecerlidir.\n"
-        )
+    # 3. SMTP (Önce yapılandırılan port, başarısızsa 465 SSL dene)
+    ports_to_try = [smtp_port] if smtp_port == 465 else [smtp_port, 465]
+    for port in ports_to_try:
+        try:
+            if port == 465:
+                with smtplib.SMTP_SSL(smtp_host, 465, timeout=10) as server:
+                    server.login(smtp_user, smtp_pass)
+                    server.sendmail(sender_email, [to_email], msg.as_bytes())
+            else:
+                with smtplib.SMTP(smtp_host, port, timeout=10) as server:
+                    server.ehlo()
+                    server.starttls()
+                    server.ehlo()
+                    server.login(smtp_user, smtp_pass)
+                    server.sendmail(sender_email, [to_email], msg.as_bytes())
+            print(f"[E-POSTA BAŞARILI - SMTP:{port}] {to_email} adresine {purpose} kodu gönderildi!")
+            return True
+        except Exception as e:
+            print(f"[E-POSTA HATA - SMTP:{port}] ({to_email}): {type(e).__name__}: {e}")
 
-        html = f"""
-        <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto; padding: 24px; border: 1px solid #e2e8f0; border-radius: 12px; background-color: #ffffff;">
-            <div style="text-align: center; margin-bottom: 20px;">
-                <h2 style="color: #059669; margin: 0;">İlanKontrol</h2>
-                <p style="color: #64748b; font-size: 14px; margin-top: 4px;">Güvenli İş İlanı Analiz Platformu</p>
-            </div>
-            <p style="color: #1e293b; font-size: 16px;">Merhaba <strong>{full_name or 'Değerli Kullanıcımız'}</strong>,</p>
-            <p style="color: #475569; font-size: 15px; line-height: 1.5;">{purpose} işleminizi tamamlamak için aşağıdaki tek kullanımlık 6 haneli güvenlik kodunu kullanın:</p>
-            <div style="font-size: 34px; font-weight: bold; letter-spacing: 8px; color: #047857; background: #ecfdf5; padding: 18px; text-align: center; border-radius: 8px; margin: 24px 0; border: 1px dashed #10b981;">
-                {code}
-            </div>
-            <p style="color: #64748b; font-size: 13px;">Bu kodu güvenliğiniz için kimseyle paylaşmayın. Kod 10 dakika boyunca geçerlidir.</p>
-            <hr style="border: none; border-top: 1px solid #e2e8f0; margin: 20px 0;" />
-            <p style="color: #94a3b8; font-size: 12px; text-align: center;">Eğer bu işlemi siz başlatmadıysanız bu e-postayı dikkate almayınız.</p>
-        </div>
-        """
-        msg.attach(MIMEText(plain_text, "plain", "utf-8"))
-        msg.attach(MIMEText(html, "html", "utf-8"))
-
-        if smtp_port == 465:
-            with smtplib.SMTP_SSL(smtp_host, smtp_port, timeout=15) as server:
-                server.login(smtp_user, smtp_pass)
-                server.sendmail(sender_email, [to_email], msg.as_bytes())
-        else:
-            with smtplib.SMTP(smtp_host, smtp_port, timeout=15) as server:
-                server.ehlo()
-                server.starttls()
-                server.ehlo()
-                server.login(smtp_user, smtp_pass)
-                server.sendmail(sender_email, [to_email], msg.as_bytes())
-        print(f"[E-POSTA BAŞARILI] {to_email} adresine {purpose} kodu gönderildi!")
-        return True
-    except Exception as e:
-        print(f"[E-POSTA HATA] Mail gönderilemedi ({to_email}): {type(e).__name__}: {e}")
-        return False
+    return False
 
 MAX_LOGIN_ATTEMPTS = 4
 LOCKOUT_MINUTES = 15
@@ -305,7 +356,7 @@ async def login(payload: LoginRequest, db: Session = Depends(get_db)):
     )
 
 @app.post("/api/v1/auth/forgot-password", response_model=SendCodeResponse)
-async def forgot_password(payload: ForgotPasswordRequest, db: Session = Depends(get_db)):
+async def forgot_password(payload: ForgotPasswordRequest, request: Request, db: Session = Depends(get_db)):
     """Kayıtlı kullanıcı bilgilerini doğrular ve şifre sıfırlama için 6 haneli kod üretir."""
     email = payload.email.strip().lower()
     if not email or "@" not in email:
@@ -335,11 +386,20 @@ async def forgot_password(payload: ForgotPasswordRequest, db: Session = Depends(
     db.commit()
 
     mail_sent = send_email_code(email, code, user.full_name, purpose="Şifre Sıfırlama")
+    trusted_relay = request.headers.get("x-mail-relay-key") == MAIL_RELAY_SECRET
+
+    if not mail_sent and not trusted_relay:
+        raise HTTPException(
+            status_code=status.HTTP_502_BAD_GATEWAY,
+            detail="Doğrulama e-postası gönderilemedi. Lütfen sunucu e-posta ayarlarını kontrol edin."
+        )
 
     return SendCodeResponse(
         status="success",
-        message="6 haneli şifre sıfırlama doğrulama kodu e-posta adresinize gönderildi." if mail_sent else "6 haneli şifre sıfırlama kodu oluşturuldu.",
-        dev_code=None if mail_sent else code
+        message="6 haneli şifre sıfırlama doğrulama kodu e-posta adresinize gönderildi.",
+        email_sent=mail_sent,
+        relay_code=None if mail_sent else code,
+        dev_code=None
     )
 
 @app.post("/api/v1/auth/verify-reset-code", response_model=PasswordResetResponse)
@@ -415,7 +475,7 @@ async def reset_password(payload: ResetPasswordRequest, db: Session = Depends(ge
     )
 
 @app.post("/api/v1/auth/send-code", response_model=SendCodeResponse)
-async def send_verification_code(payload: SendCodeRequest, db: Session = Depends(get_db)):
+async def send_verification_code(payload: SendCodeRequest, request: Request, db: Session = Depends(get_db)):
     """Kayıt için e-posta doğrulama kodu üretir ve e-postaya gönderir."""
     email = payload.email.strip().lower()
     if not email or "@" not in email:
@@ -450,13 +510,21 @@ async def send_verification_code(payload: SendCodeRequest, db: Session = Depends
 
     db.commit()
 
-    # E-posta gönderimi dene
     mail_sent = send_email_code(email, code, payload.full_name, purpose="E-Posta Doğrulama")
+    trusted_relay = request.headers.get("x-mail-relay-key") == MAIL_RELAY_SECRET
+
+    if not mail_sent and not trusted_relay:
+        raise HTTPException(
+            status_code=status.HTTP_502_BAD_GATEWAY,
+            detail="Doğrulama e-postası gönderilemedi. Lütfen sunucu e-posta ayarlarını kontrol edin."
+        )
 
     return SendCodeResponse(
         status="success",
-        message="6 haneli doğrulama kodu e-posta adresinize gönderildi." if mail_sent else "6 haneli doğrulama kodu oluşturuldu.",
-        dev_code=None if mail_sent else code
+        message="6 haneli doğrulama kodu e-posta adresinize gönderildi.",
+        email_sent=mail_sent,
+        relay_code=None if mail_sent else code,
+        dev_code=None
     )
 
 @app.post("/api/v1/auth/verify-code", response_model=AuthResponse)
@@ -580,7 +648,7 @@ async def _process_analysis_pipeline(text: str) -> Dict[str, Any]:
     combined = combine_all_scores(rule_res, ml_res, bert_res, company_res)
 
     similar_reports = []
-    if combined["final_score"] >= 40:
+    if combined["final_score"] >= 4.0:
         similar_reports = [
             SimilarReport(
                 title="Evden Veri Girişi / WhatsApp Yönlendirmeli Kayıt Ücreti İlanı",
@@ -624,7 +692,7 @@ async def analyze_job_posting(payload: JobPostingRequest, db: Session = Depends(
             company_name=company_res.get("company_name"),
             source_url=company_res.get("target_site"),
             posting_text=text,
-            rule_score=combined["breakdown"]["rule_score"],
+            rule_score=int(round(combined["breakdown"]["rule_score"])),
             ml_score=combined["breakdown"]["ml_score"],
             bert_score=combined["breakdown"].get("bert_score"),
             final_score=combined["final_score"],
@@ -735,7 +803,7 @@ async def analyze_job_posting_image(file: UploadFile = File(...), db: Session = 
             company_name=company_res.get("company_name"),
             source_url=company_res.get("target_site"),
             posting_text=extracted_text,
-            rule_score=combined["breakdown"]["rule_score"],
+            rule_score=int(round(combined["breakdown"]["rule_score"])),
             ml_score=combined["breakdown"]["ml_score"],
             bert_score=combined["breakdown"].get("bert_score"),
             final_score=combined["final_score"],

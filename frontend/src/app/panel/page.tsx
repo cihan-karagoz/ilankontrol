@@ -43,20 +43,25 @@ export default function PanelPage() {
   const charCount = inputText.length;
 
   useEffect(() => {
-    // 1. Son analizleri yerel geçmişten oku
-    const historyList = HistoryService.getAnalyses();
-    setRecentAnalyses(historyList.slice(0, 5));
+    const loadUserPanelData = () => {
+      // 1. Yalnızca aktif giriş yapmış hesaba ait analiz geçmişini oku
+      const historyList = HistoryService.getAnalyses();
+      setRecentAnalyses(historyList.slice(0, 5));
 
-    // 2. Sistem istatistiklerini getir
-    AdminService.getSystemStats().then((data) => {
-      setStats({
-        total_analyses: historyList.length || data.total_analyses,
-        high_risk_count:
-          historyList.filter((a) => a.risk_level === "high").length || data.high_risk_count,
-        pending_reports_count: data.pending_reports_count,
-        last_analysis_date: historyList[0]?.analyzed_at || "Bugün",
+      // 2. Sistem bildirim sayısını al ama analiz sayaçlarını bu hesaba özel tut
+      AdminService.getSystemStats().then((data) => {
+        setStats({
+          total_analyses: historyList.length,
+          high_risk_count: historyList.filter((a) => a.risk_level === "high").length,
+          pending_reports_count: data.pending_reports_count,
+          last_analysis_date: historyList[0]?.analyzed_at || "Henüz analiz yok",
+        });
       });
-    });
+    };
+
+    loadUserPanelData();
+    window.addEventListener("storage", loadUserPanelData);
+    return () => window.removeEventListener("storage", loadUserPanelData);
   }, []);
 
   // Pano (Ctrl+V) ile Ekran Görüntüsü Yakalama
@@ -358,7 +363,7 @@ export default function PanelPage() {
                           : "bg-emerald-500/10 border-emerald-500/30 text-emerald-400"
                       }`}
                     >
-                      {item.risk_score} / 100 ({item.risk_label_tr})
+                      {item.risk_score} / 10 ({item.risk_label_tr})
                     </span>
 
                     <Link

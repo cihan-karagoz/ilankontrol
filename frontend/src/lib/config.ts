@@ -13,11 +13,11 @@ export const CONFIG = {
   APP_NAME: "İlanKontrol",
   VERSION: "1.0.0",
 
-  // Risk Eşikleri (Şartnameye tam uyumlu)
+  // Risk Eşikleri (0 - 10 ölçeği)
   RISK_THRESHOLDS: {
-    LOW_MAX: 39,     // 0 - 39: Düşük Risk (Yeşil)
-    MEDIUM_MAX: 69,  // 40 - 69: Orta Risk (Sarı / Kehribar)
-    HIGH_MIN: 70,    // 70 - 100: Yüksek Risk (Kırmızı)
+    LOW_MAX: 3.9,     // 0.0 - 3.9: Düşük Risk (Yeşil)
+    MEDIUM_MAX: 6.9,  // 4.0 - 6.9: Orta Risk (Sarı / Kehribar)
+    HIGH_MIN: 7.0,    // 7.0 - 10.0: Yüksek Risk (Kırmızı)
   },
 
   MIN_ANALYSIS_CHAR_COUNT: 1, // Her uzunluktaki ilan metni analiz edilebilir

@@ -14,6 +14,11 @@ on:
         description: "Canlı Next.js Web Uygulama URL (ör. https://ilankontrol.vercel.app)"
         required: true
         default: "https://ilankontrol.vercel.app"
+      build_ios:
+        description: "iOS (.ipa) için macOS derlemesini de çalıştır (kuyruk 15 dk sürebilir)"
+        type: boolean
+        required: false
+        default: false
 
 permissions:
   contents: write
@@ -99,6 +104,7 @@ jobs:
 
   build-ios:
     name: iOS IPA Derle (macOS)
+    if: ${{ github.event_name != 'workflow_dispatch' || inputs.build_ios == true }}
     runs-on: macos-latest
     continue-on-error: true
     steps:

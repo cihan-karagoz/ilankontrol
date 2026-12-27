@@ -28,7 +28,7 @@ export default function ArchitecturePage() {
       </main>
 
       <footer className="w-full border-t border-zinc-900 bg-black py-4 px-4 md:px-8 text-center text-xs text-zinc-500">
-        <span>İlanKontrol — Software Engineering | Beyza Nur Kurt · Merve Erkan · Beyzanur Özkan · Cihan Karagöz</span>
+        <span>© 2026 İlanKontrol — Yapay Zeka Destekli Şüpheli İlan Analiz Platformu</span>
       </footer>
     </div>
   );

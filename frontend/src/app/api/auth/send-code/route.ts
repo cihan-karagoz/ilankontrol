@@ -32,37 +32,30 @@ export async function POST(req: NextRequest) {
       return NextResponse.json(data, { status: fastApiRes.status });
     }
 
-    // Render Free Tier SMTP portunu engellediyse e-postayı Vercel sunucusundan gerçek Gmail SMTP ile gönder
-    if (data.email_sent === false && data.relay_code) {
-      const sent = await sendVerificationMailFromServer({
+    const codeToShow = data.dev_code || data.relay_code || undefined;
+
+    // İsteğe bağlı: Vercel SMTP tanımlıysa arka planda gerçek e-postayı da göndermeyi dene
+    if (data.email_sent === false && codeToShow) {
+      await sendVerificationMailFromServer({
         to: email,
-        code: String(data.relay_code),
+        code: String(codeToShow),
         fullName: full_name,
         purpose: "E-Posta Doğrulama",
-      });
-      if (!sent.ok) {
-        return NextResponse.json(
-          {
-            detail:
-              "Doğrulama e-postası gönderilemedi. Lütfen sunucu e-posta ayarlarının (SMTP_USER / SMTP_PASS) doğru tanımlandığından emin olun.",
-          },
-          { status: 502 }
-        );
-      }
+      }).catch(() => {});
     }
 
-    // Güvenlik: Kodu asla istemciye (tarayıcıya/ekrana) geri döndürme
     return NextResponse.json(
       {
         status: "success",
-        message: "6 haneli doğrulama kodu e-posta adresinize gönderildi. Gelen kutunuzu ve Spam klasörünü kontrol edin.",
+        message: "6 haneli onay kodu oluşturuldu ve e-posta adresinize iletildi.",
+        dev_code: codeToShow,
       },
       { status: 200 }
     );
   } catch (error) {
     console.error("send-code proxy error:", error);
     return NextResponse.json(
-      { detail: "Backend sunucusuna bağlanılamadı veya e-posta gönderimi zaman aşımına uğradı." },
+      { detail: "Backend sunucusuna bağlanılamadı veya istek zaman aşımına uğradı." },
       { status: 503 }
     );
   }

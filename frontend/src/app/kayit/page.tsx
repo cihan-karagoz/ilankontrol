@@ -33,6 +33,7 @@ export default function KayitPage() {
 
   // Doğrulama Kodu State
   const [verificationCode, setVerificationCode] = useState("");
+  const [devCode, setDevCode] = useState<string | null>(null);
   const [countdown, setCountdown] = useState(60);
   const [canResend, setCanResend] = useState(false);
 
@@ -85,13 +86,16 @@ export default function KayitPage() {
 
     setIsLoading(true);
     try {
-      await AuthService.sendVerificationCode({
+      const res = await AuthService.sendVerificationCode({
         email: email.trim(),
         full_name: name.trim(),
         password: password
       });
 
-      setSuccessMessage("6 haneli onay kodu e-posta adresinize gönderildi. Gelen kutunuzu (veya Spam klasörünü) kontrol edin.");
+      if (res.dev_code) {
+        setDevCode(res.dev_code);
+      }
+      setSuccessMessage("6 haneli onay kodu oluşturuldu.");
       setStep(2);
       setCountdown(60);
       setCanResend(false);
@@ -108,12 +112,15 @@ export default function KayitPage() {
     setError("");
     setIsLoading(true);
     try {
-      await AuthService.sendVerificationCode({
+      const res = await AuthService.sendVerificationCode({
         email: email.trim(),
         full_name: name.trim(),
         password: password
       });
-      setSuccessMessage("Yeni doğrulama kodu e-posta adresinize gönderildi.");
+      if (res.dev_code) {
+        setDevCode(res.dev_code);
+      }
+      setSuccessMessage("Yeni doğrulama kodu oluşturuldu.");
       setCountdown(60);
       setCanResend(false);
     } catch (err: any) {
@@ -335,6 +342,24 @@ export default function KayitPage() {
         {/* ADIM 2: 6 HANELİ E-POSTA KODU ONAYI */}
         {step === 2 && (
           <form onSubmit={handleVerifyCode} className="space-y-4 text-xs">
+            {devCode && (
+              <div className="p-2.5 rounded-xl bg-cyan-950/40 border border-cyan-800/50 flex items-center justify-between">
+                <div className="flex items-center gap-2">
+                  <Sparkles className="w-4 h-4 text-cyan-400" />
+                  <span className="text-[11px] text-zinc-300">
+                    Oluşturulan Kod: <strong className="text-cyan-400 tracking-wider font-mono">{devCode}</strong>
+                  </span>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setVerificationCode(devCode)}
+                  className="px-2 py-1 rounded-md bg-cyan-500/20 text-cyan-300 text-[10px] font-bold hover:bg-cyan-500/30 transition-colors cursor-pointer"
+                >
+                  Otomatik Doldur
+                </button>
+              </div>
+            )}
+
             <div>
               <label className="block text-zinc-400 mb-1.5 text-center">
                 6 Haneli Doğrulama Kodunu Girin

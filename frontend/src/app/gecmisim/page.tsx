@@ -146,7 +146,7 @@ export default function GecmisimPage() {
                         : "bg-emerald-500/10 border-emerald-500/30 text-emerald-400"
                     }`}
                   >
-                    {item.risk_score} / 10 ({item.risk_label_tr})
+                    {item.risk_score} / 100 ({item.risk_label_tr})
                   </span>
 
                   <button
@@ -188,7 +188,7 @@ export default function GecmisimPage() {
               <div className="flex items-center gap-4 text-xs font-mono p-4 rounded-xl bg-zinc-950 border border-zinc-800">
                 <div>
                   <span className="text-zinc-500 block">Risk Skoru</span>
-                  <span className="text-xl font-bold text-white">{selectedItem.risk_score} / 10</span>
+                  <span className="text-xl font-bold text-white">{selectedItem.risk_score} / 100</span>
                 </div>
                 <div>
                   <span className="text-zinc-500 block">Kategori</span>

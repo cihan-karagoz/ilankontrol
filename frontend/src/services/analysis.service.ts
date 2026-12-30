@@ -4,10 +4,10 @@ import { MOCK_SCENARIOS, AnalysisResultData, AnalysisWarning, CompanyVerificatio
 import { resolveCompanyAndLinks } from "@/app/api/analyze/route";
 import { HistoryService } from "@/services/history.service";
 
-function toTenScale(raw: number): number {
+function toHundredScale(raw: number): number {
   if (typeof raw !== "number" || Number.isNaN(raw)) return 0;
-  const val = raw > 10 ? raw / 10 : raw;
-  return Math.max(0, Math.min(10, Math.round(val * 10) / 10));
+  const val = raw > 0 && raw <= 10 && !Number.isInteger(raw) ? raw * 10 : raw;
+  return Math.max(0, Math.min(100, Math.round(val)));
 }
 
 export interface AnalyzePayload {
@@ -271,7 +271,7 @@ export const AnalysisService = {
               : "ŞÜPHELİ / ANONİM KİMLİK: İlan veren şirketin bağımsız olarak teyit edilebilen kurumsal bir web varlığı bulunamadı.")
       };
 
-      const score = toTenScale(Number(response.final_score ?? response.risk_score ?? 0));
+      const score = toHundredScale(Number(response.final_score ?? response.risk_score ?? 0));
       let riskLevel: "low" | "medium" | "high" = "low";
       let riskLabelTr: "Düşük Risk" | "Orta Risk" | "Yüksek Risk" = "Düşük Risk";
 
@@ -315,11 +315,11 @@ export const AnalysisService = {
         risk_label_tr: riskLabelTr,
         warnings,
         company_verification: enrichedCompanyVerification,
-        rule_score: toTenScale(Number(response.breakdown?.rule_score ?? score)),
-        ml_score: toTenScale(Number(response.breakdown?.ml_score ?? score)),
+        rule_score: toHundredScale(Number(response.breakdown?.rule_score ?? score)),
+        ml_score: toHundredScale(Number(response.breakdown?.ml_score ?? score)),
         bert_score:
           response.breakdown?.bert_score !== undefined
-            ? toTenScale(Number(response.breakdown.bert_score))
+            ? toHundredScale(Number(response.breakdown.bert_score))
             : undefined,
         model_version: response.model_version || "Otonom AI Web Doğrulayıcı",
         analyzed_at: response.evaluated_at || new Date().toISOString(),
@@ -382,7 +382,7 @@ export const AnalysisService = {
     }
 
     if (data) {
-      const score = toTenScale(Number(data.final_score ?? data.risk_score ?? 8.5));
+      const score = toHundredScale(Number(data.final_score ?? data.risk_score ?? 85));
       const riskLevel: "low" | "medium" | "high" =
         score >= CONFIG.RISK_THRESHOLDS.HIGH_MIN
           ? "high"
@@ -409,11 +409,11 @@ export const AnalysisService = {
         risk_label_tr: riskLabelTr,
         warnings: warnings,
         company_verification: data.company_verification,
-        rule_score: toTenScale(Number(data.rule_score ?? data.breakdown?.rule_score ?? score)),
-        ml_score: toTenScale(Number(data.ml_score ?? data.breakdown?.ml_score ?? score)),
+        rule_score: toHundredScale(Number(data.rule_score ?? data.breakdown?.rule_score ?? score)),
+        ml_score: toHundredScale(Number(data.ml_score ?? data.breakdown?.ml_score ?? score)),
         bert_score:
           (data.bert_score ?? data.breakdown?.bert_score) !== undefined
-            ? toTenScale(Number(data.bert_score ?? data.breakdown?.bert_score))
+            ? toHundredScale(Number(data.bert_score ?? data.breakdown?.bert_score))
             : undefined,
         model_version: data.model_version || "Vision-OCR",
         analyzed_at: data.evaluated_at || new Date().toISOString(),
@@ -613,8 +613,7 @@ export const AnalysisService = {
       llm_powered: false
     };
 
-    const finalScore100 = Math.min(100, Math.max(5, score));
-    const finalScore = toTenScale(finalScore100);
+    const finalScore = Math.min(100, Math.max(5, Math.round(score)));
     const riskLevel: "low" | "medium" | "high" =
       finalScore >= CONFIG.RISK_THRESHOLDS.HIGH_MIN
         ? "high"
@@ -635,7 +634,7 @@ export const AnalysisService = {
       warnings,
       company_verification: companyVerification,
       rule_score: finalScore,
-      ml_score: toTenScale(Math.max(5, finalScore100 - 5)),
+      ml_score: Math.max(5, finalScore - 5),
       bert_score: finalScore,
       model_version: "Otonom AI Web Doğrulayıcı",
       analyzed_at: new Date().toLocaleTimeString("tr-TR"),

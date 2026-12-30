@@ -12,10 +12,10 @@ class DetectionReason(BaseModel):
     description: str
 
 class ScoreBreakdown(BaseModel):
-    rule_score: float
-    ml_score: float
-    bert_score: float
-    company_penalty: float
+    rule_score: int
+    ml_score: int
+    bert_score: int
+    company_penalty: int
     transformer_available: bool
 
 class CompanyVerification(BaseModel):
@@ -46,7 +46,7 @@ class SimilarReport(BaseModel):
 
 class AnalysisResponse(BaseModel):
     id: str
-    final_score: float
+    final_score: int
     risk_label: str
     breakdown: ScoreBreakdown
     company_verification: CompanyVerification

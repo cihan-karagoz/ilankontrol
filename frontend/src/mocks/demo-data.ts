@@ -36,7 +36,7 @@ export interface AnalysisResultData {
   job_title?: string;
   company_name?: string;
   source_url?: string;
-  risk_score: number; // 0 - 10
+  risk_score: number; // 0 - 100
   risk_level: "low" | "medium" | "high";
   risk_label_tr: "Düşük Risk" | "Orta Risk" | "Yüksek Risk";
   warnings: AnalysisWarning[];
@@ -64,12 +64,12 @@ Ayrıca kimlik doğrulama için nüfus cüzdanı ön-arka fotoğrafınızı What
       id: "mock-high-1",
       job_title: "Evden Sipariş Onay Elemanı",
       company_name: "Trendyol (Marka Taklidi İddiası)",
-      risk_score: 8.8,
+      risk_score: 88,
       risk_level: "high" as const,
       risk_label_tr: "Yüksek Risk" as const,
-      rule_score: 9.0,
-      ml_score: 8.6,
-      bert_score: 8.8,
+      rule_score: 90,
+      ml_score: 86,
+      bert_score: 88,
       model_version: "EMSCAD-LR-v1.0 + BERT-Safe",
       analyzed_at: new Date().toISOString(),
       warnings: [
@@ -143,12 +143,12 @@ Başvurular yalnızca kurumsal kariyer portalımız veya kariyer@techcorp.com.tr
       id: "mock-low-1",
       job_title: "Frontend Developer (React / Next.js)",
       company_name: "TechCorp Yazılım A.Ş.",
-      risk_score: 1.2,
+      risk_score: 12,
       risk_level: "low" as const,
       risk_label_tr: "Düşük Risk" as const,
       rule_score: 0,
-      ml_score: 1.4,
-      bert_score: 1.0,
+      ml_score: 14,
+      bert_score: 10,
       model_version: "EMSCAD-LR-v1.0",
       analyzed_at: new Date().toISOString(),
       warnings: [],

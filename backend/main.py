@@ -634,7 +634,7 @@ async def _process_analysis_pipeline(text: str) -> Dict[str, Any]:
     combined = combine_all_scores(rule_res, ml_res, bert_res, company_res)
 
     similar_reports = []
-    if combined["final_score"] >= 4.0:
+    if combined["final_score"] >= 40:
         similar_reports = [
             SimilarReport(
                 title="Evden Veri Girişi / WhatsApp Yönlendirmeli Kayıt Ücreti İlanı",

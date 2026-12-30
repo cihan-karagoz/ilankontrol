@@ -363,7 +363,7 @@ export default function PanelPage() {
                           : "bg-emerald-500/10 border-emerald-500/30 text-emerald-400"
                       }`}
                     >
-                      {item.risk_score} / 10 ({item.risk_label_tr})
+                      {item.risk_score} / 100 ({item.risk_label_tr})
                     </span>
 
                     <Link

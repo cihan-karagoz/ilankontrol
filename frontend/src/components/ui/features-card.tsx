@@ -87,7 +87,7 @@ async def analyze_posting(payload: JobPostingInput):
     ml_score = logistic_model.predict_proba([payload.text])[0][1]
     bert_score = transformer_layer.safe_predict(payload.text) # NFR-05 Fail-safe
     
-    # Birleşik 0-10 Risk Skoru
+    # Birleşik 0-100 Risk Skoru
     final_score = combine_scores(rule_res.score, ml_score, bert_score)
     return {"risk_score": final_score, "label": get_risk_label(final_score)}`;
 

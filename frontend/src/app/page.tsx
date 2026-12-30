@@ -116,7 +116,7 @@ export default function LandingPage() {
                     <span className="font-mono text-zinc-400">Örnek Risk Değerlendirmesi</span>
                   </div>
                   <span className="px-2.5 py-0.5 rounded-full bg-red-500/10 border border-red-500/30 text-red-400 font-bold font-mono">
-                    Yüksek Risk (8.8 / 10)
+                    Yüksek Risk (88 / 100)
                   </span>
                 </div>
 
@@ -193,7 +193,7 @@ export default function LandingPage() {
                 <div>
                   <h3 className="text-base font-bold text-white">Risk puanını incele</h3>
                   <p className="text-xs text-zinc-400 mt-1">
-                    0-10 arası risk skoru, tespit edilen uyarı işaretleri ve iş arayanlar için somut öneriler içeren raporu alın.
+                    0-100 arası risk skoru, tespit edilen uyarı işaretleri ve iş arayanlar için somut öneriler içeren raporu alın.
                   </p>
                 </div>
               </div>

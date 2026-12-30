@@ -3,29 +3,30 @@ import { AuthService } from "@/services/auth.service";
 
 const HISTORY_KEY_PREFIX = "ilankontrol_history_user_";
 
-function normalizeToTenScale(score: number): number {
+function normalizeToHundredScale(score: number): number {
   if (typeof score !== "number" || Number.isNaN(score)) return 0;
-  const normalized = score > 10 ? score / 10 : score;
-  return Math.max(0, Math.min(10, Math.round(normalized * 10) / 10));
+  // Eğer eski 0-10 ondalıklı bir kayıt varsa (örn. 8.8) 0-100 ölçeğine (88) dönüştür
+  const normalized = score > 0 && score <= 10 && !Number.isInteger(score) ? score * 10 : score;
+  return Math.max(0, Math.min(100, Math.round(normalized)));
 }
 
 function normalizeRecord(item: AnalysisResultData): AnalysisResultData {
-  const riskScore = normalizeToTenScale(item.risk_score);
+  const riskScore = normalizeToHundredScale(item.risk_score);
   const riskLevel: "low" | "medium" | "high" =
-    riskScore >= 7 ? "high" : riskScore >= 4 ? "medium" : "low";
+    riskScore >= 70 ? "high" : riskScore >= 40 ? "medium" : "low";
   const riskLabelTr: "Düşük Risk" | "Orta Risk" | "Yüksek Risk" =
-    riskScore >= 7 ? "Yüksek Risk" : riskScore >= 4 ? "Orta Risk" : "Düşük Risk";
+    riskScore >= 70 ? "Yüksek Risk" : riskScore >= 40 ? "Orta Risk" : "Düşük Risk";
 
   return {
     ...item,
     risk_score: riskScore,
     risk_level: riskLevel,
     risk_label_tr: riskLabelTr,
-    rule_score: normalizeToTenScale(item.rule_score),
-    ml_score: normalizeToTenScale(item.ml_score),
+    rule_score: normalizeToHundredScale(item.rule_score),
+    ml_score: normalizeToHundredScale(item.ml_score),
     bert_score:
       typeof item.bert_score === "number"
-        ? normalizeToTenScale(item.bert_score)
+        ? normalizeToHundredScale(item.bert_score)
         : undefined,
   };
 }

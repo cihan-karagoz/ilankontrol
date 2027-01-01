@@ -44,18 +44,29 @@ export default function PanelPage() {
 
   useEffect(() => {
     const loadUserPanelData = () => {
-      // 1. Yalnızca aktif giriş yapmış hesaba ait analiz geçmişini oku
-      const historyList = HistoryService.getAnalyses();
-      setRecentAnalyses(historyList.slice(0, 5));
+      // 1. Önce yerel önbelleği göster, sonra sunucudan (PostgreSQL) tüm cihaz kayıtlarını çek
+      const localHistory = HistoryService.getAnalyses();
+      setRecentAnalyses(localHistory.slice(0, 5));
 
-      // 2. Sistem bildirim sayısını al ama analiz sayaçlarını bu hesaba özel tut
-      AdminService.getSystemStats().then((data) => {
+      let pendingReports = 0;
+      const updateStats = (list: AnalysisResultData[]) => {
         setStats({
-          total_analyses: historyList.length,
-          high_risk_count: historyList.filter((a) => a.risk_level === "high").length,
-          pending_reports_count: data.pending_reports_count,
-          last_analysis_date: historyList[0]?.analyzed_at || "Henüz analiz yok",
+          total_analyses: list.length,
+          high_risk_count: list.filter((a) => a.risk_level === "high").length,
+          pending_reports_count: pendingReports,
+          last_analysis_date: list[0]?.analyzed_at || "Henüz analiz yok",
         });
+      };
+      updateStats(localHistory);
+
+      AdminService.getSystemStats().then((data) => {
+        pendingReports = data.pending_reports_count;
+        updateStats(HistoryService.getAnalyses());
+      });
+
+      HistoryService.fetchAnalysesFromServer().then((syncedList) => {
+        setRecentAnalyses(syncedList.slice(0, 5));
+        updateStats(syncedList);
       });
     };
 

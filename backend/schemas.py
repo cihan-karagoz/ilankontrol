@@ -120,3 +120,20 @@ class AuthResponse(BaseModel):
     access_token: str
     token_type: str = "bearer"
     user: UserResponse
+
+class SaveHistoryRequest(BaseModel):
+    id: Optional[str] = None
+    user_id: Optional[str] = None
+    user_email: Optional[str] = None
+    job_title: Optional[str] = None
+    company_name: Optional[str] = None
+    source_url: Optional[str] = None
+    posting_text: str
+    rule_score: float = 0
+    ml_score: float = 0
+    bert_score: Optional[float] = None
+    final_score: float
+    risk_label: str = "Low"
+    company_verification: Optional[Dict[str, Any]] = None
+    warnings: Optional[List[Dict[str, Any]]] = None
+    model_version: Optional[str] = None

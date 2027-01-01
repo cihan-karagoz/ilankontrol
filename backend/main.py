@@ -41,7 +41,8 @@ from backend.schemas import (
     ResetPasswordRequest,
     PasswordResetResponse,
     UserResponse,
-    AuthResponse
+    AuthResponse,
+    SaveHistoryRequest
 )
 from backend.detection.rule_engine import RuleEngine
 from backend.detection.ml_model import EMSCADMachineLearningModel, TransformerLayer
@@ -671,9 +672,15 @@ async def analyze_job_posting(payload: JobPostingRequest, db: Session = Depends(
 
     # Veritabanına kaydet (PostgreSQL / SQLite)
     try:
+        valid_user_id = None
+        if payload.user_id:
+            owner = db.query(DBUser).filter(DBUser.id == payload.user_id).first()
+            if owner:
+                valid_user_id = owner.id
+
         db_analysis = DBAnalysis(
             id=analysis_id,
-            user_id=payload.user_id,
+            user_id=valid_user_id,
             job_title=f"{company_res['company_name']} İlanı" if company_res.get('company_name') else "İncelenen İlan",
             company_name=company_res.get("company_name"),
             source_url=company_res.get("target_site"),
@@ -724,7 +731,11 @@ async def analyze_job_posting(payload: JobPostingRequest, db: Session = Depends(
     )
 
 @app.post("/api/v1/analyze-image")
-async def analyze_job_posting_image(file: UploadFile = File(...), db: Session = Depends(get_db)):
+async def analyze_job_posting_image(
+    file: UploadFile = File(...),
+    user_id: Optional[str] = Form(None),
+    db: Session = Depends(get_db)
+):
     """Ekran görüntüsü yükleme ve OCR analizi endpoint'i."""
     if not file.content_type.startswith("image/"):
         raise HTTPException(
@@ -783,8 +794,15 @@ async def analyze_job_posting_image(file: UploadFile = File(...), db: Session = 
     company_res = pipeline_result["company_res"]
 
     try:
+        valid_user_id = None
+        if user_id:
+            owner = db.query(DBUser).filter(DBUser.id == user_id).first()
+            if owner:
+                valid_user_id = owner.id
+
         db_analysis = DBAnalysis(
             id=analysis_id,
+            user_id=valid_user_id,
             job_title="Ekran Görüntüsü Analizi (OCR)",
             company_name=company_res.get("company_name"),
             source_url=company_res.get("target_site"),
@@ -926,14 +944,37 @@ async def submit_feedback(payload: FeedbackRequest, db: Session = Depends(get_db
 # 📊 GEÇMİŞ VE İSTATİSTİK ENDPOINT'LERİ
 # ==========================================
 
-@app.get("/api/v1/history")
-async def get_history(limit: int = 20, user_id: Optional[str] = None, db: Session = Depends(get_db)):
-    """Kullanıcının geçmiş analizlerini veritabanından getirir."""
-    query = db.query(DBAnalysis)
+def _resolve_history_user_id(db: Session, user_id: Optional[str] = None, user_email: Optional[str] = None) -> Optional[str]:
+    """Kullanıcı ID veya e-posta bilgisinden doğrulanmış kullanıcı ID'sini döner."""
     if user_id:
-        query = query.filter(DBAnalysis.user_id == user_id)
+        u = db.query(DBUser).filter(DBUser.id == user_id).first()
+        if u:
+            return u.id
+    if user_email:
+        u = db.query(DBUser).filter(DBUser.email == user_email.strip().lower()).first()
+        if u:
+            return u.id
+    return None
 
-    items = query.order_by(DBAnalysis.created_at.desc()).limit(limit).all()
+@app.get("/api/v1/history")
+async def get_history(
+    limit: int = 50,
+    user_id: Optional[str] = None,
+    user_email: Optional[str] = None,
+    db: Session = Depends(get_db)
+):
+    """Yalnızca giriş yapmış kullanıcının kendi geçmiş analizlerini veritabanından getirir."""
+    resolved_user_id = _resolve_history_user_id(db, user_id=user_id, user_email=user_email)
+    if not resolved_user_id:
+        return {"total": 0, "items": []}
+
+    items = (
+        db.query(DBAnalysis)
+        .filter(DBAnalysis.user_id == resolved_user_id)
+        .order_by(DBAnalysis.created_at.desc())
+        .limit(min(100, max(1, limit)))
+        .all()
+    )
 
     return {
         "total": len(items),
@@ -944,13 +985,90 @@ async def get_history(limit: int = 20, user_id: Optional[str] = None, db: Sessio
                 "company_name": a.company_name,
                 "source_url": a.source_url,
                 "text": a.posting_text,
+                "rule_score": a.rule_score,
+                "ml_score": a.ml_score,
+                "bert_score": a.bert_score,
                 "final_score": a.final_score,
                 "risk_label": a.risk_label,
-                "created_at": a.created_at.strftime("%d.%m.%Y %H:%M")
+                "company_verification": a.company_verification,
+                "explanation": a.explanation,
+                "created_at": a.created_at.strftime("%d.%m.%Y %H:%M"),
             }
             for a in items
         ]
     }
+
+@app.post("/api/v1/history")
+async def save_history_item(payload: SaveHistoryRequest, db: Session = Depends(get_db)):
+    """Analiz sonucunu (Next.js veya FastAPI kaynaklı) ilgili kullanıcının hesabına senkronize eder."""
+    resolved_user_id = _resolve_history_user_id(db, user_id=payload.user_id, user_email=payload.user_email)
+    if not resolved_user_id:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Geçmiş kaydı için geçerli bir kullanıcı hesabı gereklidir."
+        )
+
+    record_id = (payload.id or "").strip() or str(uuid.uuid4())
+    existing = db.query(DBAnalysis).filter(DBAnalysis.id == record_id).first()
+    if existing:
+        # Mevcut kayıt sahipsizse veya aynı kullanıcıya aitse eksik alanları güncelle
+        if existing.user_id is None or existing.user_id == resolved_user_id:
+            existing.user_id = resolved_user_id
+            db.commit()
+            return {"status": "success", "id": existing.id, "updated": True}
+        # ID çakışması varsa başka hesaba ait kayda dokunmadan yeni kayıt oluştur
+        record_id = str(uuid.uuid4())
+
+    risk_label_norm = payload.risk_label.strip().capitalize()
+    if risk_label_norm not in ("Low", "Medium", "High"):
+        score_val = payload.final_score * 10 if 0 < payload.final_score <= 10 else payload.final_score
+        risk_label_norm = "High" if score_val >= 70 else "Medium" if score_val >= 40 else "Low"
+
+    db_analysis = DBAnalysis(
+        id=record_id,
+        user_id=resolved_user_id,
+        job_title=payload.job_title or "İncelenen İş İlanı",
+        company_name=payload.company_name,
+        source_url=payload.source_url,
+        posting_text=payload.posting_text or "",
+        rule_score=int(round(payload.rule_score)),
+        ml_score=float(payload.ml_score),
+        bert_score=float(payload.bert_score) if payload.bert_score is not None else None,
+        final_score=float(payload.final_score),
+        risk_label=risk_label_norm,
+        company_verification=payload.company_verification,
+        explanation={
+            "warnings": payload.warnings or [],
+            "model_version": payload.model_version or "Otonom AI Web Doğrulayıcı",
+        },
+    )
+    db.add(db_analysis)
+    db.commit()
+    return {"status": "success", "id": record_id, "updated": False}
+
+@app.delete("/api/v1/history/{analysis_id}")
+async def delete_history_item(
+    analysis_id: str,
+    user_id: Optional[str] = None,
+    user_email: Optional[str] = None,
+    db: Session = Depends(get_db)
+):
+    """Yalnızca kullanıcıya ait belirtilen analiz kaydını veritabanından siler."""
+    resolved_user_id = _resolve_history_user_id(db, user_id=user_id, user_email=user_email)
+    if not resolved_user_id:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Geçerli kullanıcı bilgisi gereklidir.")
+
+    item = (
+        db.query(DBAnalysis)
+        .filter(DBAnalysis.id == analysis_id, DBAnalysis.user_id == resolved_user_id)
+        .first()
+    )
+    if not item:
+        return {"status": "not_found", "deleted": False}
+
+    db.delete(item)
+    db.commit()
+    return {"status": "success", "deleted": True}
 
 @app.get("/api/v1/stats")
 async def get_daily_statistics(db: Session = Depends(get_db)):

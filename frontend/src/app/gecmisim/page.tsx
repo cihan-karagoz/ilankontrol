@@ -14,12 +14,14 @@ import {
   AlertTriangle,
   ArrowRight,
   Sparkles,
+  RefreshCw,
 } from "lucide-react";
 import { HistoryService } from "@/services/history.service";
 import { AnalysisResultData } from "@/mocks/demo-data";
 
 export default function GecmisimPage() {
   const [items, setItems] = useState<AnalysisResultData[]>([]);
+  const [isSyncing, setIsSyncing] = useState(false);
   const [searchQuery, setSearchQuery] = useState("");
   const [riskFilter, setRiskFilter] = useState<string>("ALL");
   const [selectedItem, setSelectedItem] = useState<AnalysisResultData | null>(null);
@@ -30,16 +32,25 @@ export default function GecmisimPage() {
     return () => window.removeEventListener("storage", loadHistory);
   }, []);
 
-  const loadHistory = () => {
-    const list = HistoryService.getAnalyses();
-    setItems(list);
+  const loadHistory = async () => {
+    // Önce yerel önbelleği anında göster, ardından sunucudan (PostgreSQL) tüm cihaz kayıtlarını çek
+    const localList = HistoryService.getAnalyses();
+    setItems(localList);
+
+    setIsSyncing(true);
+    try {
+      const syncedList = await HistoryService.fetchAnalysesFromServer();
+      setItems(syncedList);
+    } finally {
+      setIsSyncing(false);
+    }
   };
 
-  const handleDelete = (id: string, e: React.MouseEvent) => {
+  const handleDelete = async (id: string, e: React.MouseEvent) => {
     e.stopPropagation();
     if (confirm("Bu analiz kaydını silmek istediğinizden emin misiniz?")) {
-      HistoryService.deleteAnalysis(id);
-      loadHistory();
+      await HistoryService.deleteAnalysisFromServer(id);
+      setItems((prev) => prev.filter((item) => item.id !== id));
       if (selectedItem?.id === id) setSelectedItem(null);
     }
   };
@@ -91,6 +102,17 @@ export default function GecmisimPage() {
               <option value="MEDIUM">Yalnızca Orta Risk</option>
               <option value="LOW">Yalnızca Düşük Risk</option>
             </select>
+
+            <button
+              type="button"
+              onClick={loadHistory}
+              disabled={isSyncing}
+              title="Tüm cihazlardan senkronize et"
+              className="p-2 rounded-xl bg-zinc-900 border border-zinc-800 text-xs text-zinc-300 hover:text-emerald-400 hover:border-emerald-500/40 transition-colors flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
+            >
+              <RefreshCw className={`w-3.5 h-3.5 ${isSyncing ? "animate-spin" : ""}`} />
+              <span className="hidden sm:inline">{isSyncing ? "Eşitleniyor..." : "Yenile"}</span>
+            </button>
           </div>
         </div>
 

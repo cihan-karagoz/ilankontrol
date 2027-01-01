@@ -3,6 +3,7 @@ import { CONFIG } from "@/lib/config";
 import { MOCK_SCENARIOS, AnalysisResultData, AnalysisWarning, CompanyVerificationData } from "@/mocks/demo-data";
 import { resolveCompanyAndLinks } from "@/app/api/analyze/route";
 import { HistoryService } from "@/services/history.service";
+import { AuthService } from "@/services/auth.service";
 
 function toHundredScale(raw: number): number {
   if (typeof raw !== "number" || Number.isNaN(raw)) return 0;
@@ -327,7 +328,7 @@ export const AnalysisService = {
         is_mock: false,
       };
 
-      this.saveToLocalHistory(result);
+      await this.saveToHistoryAsync(result);
       return result;
     }
 
@@ -367,6 +368,10 @@ export const AnalysisService = {
       try {
         const formData = new FormData();
         formData.append("file", file);
+        const currentUser = AuthService.getCurrentUser();
+        if (currentUser?.id) {
+          formData.append("user_id", currentUser.id);
+        }
 
         const res = await fetch(`${CONFIG.API_BASE_URL}/analyze-image`, {
           method: "POST",
@@ -420,7 +425,7 @@ export const AnalysisService = {
         posting_text: data.extracted_text || data.posting_text || "",
         is_mock: false,
       };
-      this.saveToLocalHistory(result);
+      await this.saveToHistoryAsync(result);
       return result;
     }
 
@@ -648,5 +653,10 @@ export const AnalysisService = {
 
   saveToLocalHistory(res: AnalysisResultData) {
     HistoryService.saveAnalysis(res);
+  },
+
+  async saveToHistoryAsync(res: AnalysisResultData) {
+    HistoryService.saveAnalysis(res, true);
+    await HistoryService.syncAnalysisToServer(res);
   },
 };

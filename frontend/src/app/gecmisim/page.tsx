@@ -15,8 +15,12 @@ import {
   ArrowRight,
   Sparkles,
   RefreshCw,
+  Flag,
+  CheckCircle2,
 } from "lucide-react";
 import { HistoryService } from "@/services/history.service";
+import { ReportsService } from "@/services/reports.service";
+import { AuthService } from "@/services/auth.service";
 import { AnalysisResultData } from "@/mocks/demo-data";
 
 export default function GecmisimPage() {
@@ -25,6 +29,11 @@ export default function GecmisimPage() {
   const [searchQuery, setSearchQuery] = useState("");
   const [riskFilter, setRiskFilter] = useState<string>("ALL");
   const [selectedItem, setSelectedItem] = useState<AnalysisResultData | null>(null);
+  const [showReportForm, setShowReportForm] = useState(false);
+  const [reportReason, setReportReason] = useState("Para talebi");
+  const [reportComment, setReportComment] = useState("");
+  const [reportStatus, setReportStatus] = useState<"idle" | "sending" | "done" | "error">("idle");
+  const [reportError, setReportError] = useState("");
 
   useEffect(() => {
     loadHistory();
@@ -52,6 +61,36 @@ export default function GecmisimPage() {
       await HistoryService.deleteAnalysisFromServer(id);
       setItems((prev) => prev.filter((item) => item.id !== id));
       if (selectedItem?.id === id) setSelectedItem(null);
+    }
+  };
+
+  const handleSubmitHistoryReport = async () => {
+    if (!selectedItem) return;
+    setReportError("");
+    setReportStatus("sending");
+    try {
+      const currentUser = AuthService.getCurrentUser();
+      const ok = await ReportsService.submitReport({
+        analysisId: selectedItem.id,
+        postingSnippet: (selectedItem.posting_text || selectedItem.job_title || "Şüpheli ilan").substring(0, 450),
+        reason: `${reportReason}${reportComment.trim() ? `: ${reportComment.trim()}` : ""}`,
+        userId: currentUser?.id,
+        userEmail: currentUser?.email,
+      });
+      if (!ok) {
+        setReportStatus("error");
+        setReportError("Şikayet kaydedilemedi. Lütfen tekrar deneyin.");
+        return;
+      }
+      setReportStatus("done");
+      setReportComment("");
+      setTimeout(() => {
+        setShowReportForm(false);
+        setReportStatus("idle");
+      }, 1600);
+    } catch (err: any) {
+      setReportStatus("error");
+      setReportError(err?.message || "Sunucuya ulaşılamadı. Lütfen tekrar deneyin.");
     }
   };
 
@@ -231,6 +270,74 @@ export default function GecmisimPage() {
                     <span className="text-[11px] text-emerald-400 block">Tavsiye: {w.recommendation}</span>
                   </div>
                 ))}
+              </div>
+
+              {/* Geçmişten Doğrudan Moderatöre Şikayet Etme */}
+              <div className="pt-4 border-t border-zinc-800 space-y-3 text-xs">
+                {!showReportForm ? (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setShowReportForm(true);
+                      setReportStatus("idle");
+                      setReportError("");
+                    }}
+                    className="px-4 py-2 rounded-xl bg-red-950/40 border border-red-800/50 text-red-300 hover:bg-red-900/40 font-semibold flex items-center gap-2 cursor-pointer"
+                  >
+                    <Flag className="w-3.5 h-3.5 text-red-400" />
+                    <span>Bu İlanı Moderatöre Bildir (Şikayet Et)</span>
+                  </button>
+                ) : reportStatus === "done" ? (
+                  <div className="p-3 rounded-xl bg-emerald-500/10 border border-emerald-500/30 text-emerald-400 flex items-center gap-2 font-semibold">
+                    <CheckCircle2 className="w-4 h-4 shrink-0" />
+                    <span>Şikayetiniz başarıyla moderatör kuyruğuna iletildi.</span>
+                  </div>
+                ) : (
+                  <div className="p-4 rounded-xl bg-zinc-950 border border-zinc-800 space-y-3">
+                    <h4 className="font-bold text-white flex items-center gap-2">
+                      <Flag className="w-3.5 h-3.5 text-red-400" />
+                      Şüpheli İlan Şikayet Formu
+                    </h4>
+                    <select
+                      value={reportReason}
+                      onChange={(e) => setReportReason(e.target.value)}
+                      className="w-full p-2.5 rounded-xl bg-zinc-900 border border-zinc-800 text-white outline-none"
+                    >
+                      <option value="Para talebi">Para talebi (Ön ücret / depozito)</option>
+                      <option value="Kimlik bilgisi talebi">Erken kimlik bilgisi talebi</option>
+                      <option value="Şüpheli iletişim yöntemi">Şüpheli iletişim (WhatsApp / Kişisel e-posta)</option>
+                      <option value="Gerçek dışı iş koşulları">Gerçek dışı iş koşulları</option>
+                      <option value="Diğer">Diğer şüpheli durumlar</option>
+                    </select>
+                    <textarea
+                      value={reportComment}
+                      onChange={(e) => setReportComment(e.target.value)}
+                      rows={2}
+                      placeholder="Açıklama (isteğe bağlı)..."
+                      className="w-full p-2.5 rounded-xl bg-zinc-900 border border-zinc-800 text-white outline-none"
+                    />
+                    {reportError && (
+                      <p className="text-[11px] text-red-400 font-semibold">{reportError}</p>
+                    )}
+                    <div className="flex justify-end gap-2">
+                      <button
+                        type="button"
+                        onClick={() => setShowReportForm(false)}
+                        className="px-3 py-1.5 text-zinc-400 hover:text-white cursor-pointer"
+                      >
+                        Vazgeç
+                      </button>
+                      <button
+                        type="button"
+                        disabled={reportStatus === "sending"}
+                        onClick={handleSubmitHistoryReport}
+                        className="px-4 py-1.5 rounded-xl bg-red-600 text-white font-bold hover:bg-red-500 disabled:opacity-50 cursor-pointer"
+                      >
+                        {reportStatus === "sending" ? "Gönderiliyor..." : "Şikayeti Gönder"}
+                      </button>
+                    </div>
+                  </div>
+                )}
               </div>
             </div>
           </div>

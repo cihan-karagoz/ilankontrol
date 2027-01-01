@@ -23,7 +23,7 @@ export async function apiClient<T>(
   endpoint: string,
   options: ApiRequestOptions = {}
 ): Promise<T> {
-  const { timeoutMs = 8000, headers = {}, ...rest } = options;
+  const { timeoutMs = 55000, headers = {}, ...rest } = options;
 
   const url = endpoint.startsWith("http")
     ? endpoint

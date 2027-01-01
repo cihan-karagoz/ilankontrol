@@ -35,19 +35,32 @@ export default function ModerasyonPage() {
 
   const loadReports = async () => {
     setIsLoading(true);
-    const data = await ModerationService.getReports();
-    setReports(data);
-    setIsLoading(false);
+    try {
+      const data = await ModerationService.getReports();
+      setReports(data);
+    } catch (e) {
+      console.warn("Moderation reports fetch error:", e);
+    } finally {
+      setIsLoading(false);
+    }
   };
 
   const handleAction = async (id: string, status: "Approved" | "Rejected") => {
     const actionLabel = status === "Approved" ? "sahte ilan olarak ONAYLAMAK" : "REDDETMEK (temiz kabul etmek)";
     if (!confirm(`Bu raporu ${actionLabel} istediğinizden emin misiniz?`)) return;
 
-    setReports((prev) =>
-      prev.map((r) => (r.id === id ? { ...r, status, notes: moderatorNote[id] } : r))
-    );
-    await ModerationService.updateStatus(id, status, moderatorNote[id]);
+    try {
+      const ok = await ModerationService.updateStatus(id, status, moderatorNote[id]);
+      if (ok) {
+        setReports((prev) =>
+          prev.map((r) => (r.id === id ? { ...r, status, notes: moderatorNote[id] } : r))
+        );
+      } else {
+        alert("Durum güncellenemedi. Lütfen tekrar deneyin.");
+      }
+    } catch (err: any) {
+      alert(err?.message || "Sunucuya ulaşılamadı. Lütfen tekrar deneyin.");
+    }
   };
 
   if (!isAuthorized) {

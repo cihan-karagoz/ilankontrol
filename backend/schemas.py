@@ -59,6 +59,7 @@ class ReportRequest(BaseModel):
     posting_snippet: str
     reason: str
     user_id: Optional[str] = None
+    user_email: Optional[str] = None
 
 class FeedbackRequest(BaseModel):
     analysis_id: str

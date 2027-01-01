@@ -28,6 +28,7 @@ import {
 import { AnalysisService } from "@/services/analysis.service";
 import { ReportsService } from "@/services/reports.service";
 import { HistoryService } from "@/services/history.service";
+import { AuthService } from "@/services/auth.service";
 import { AnalysisResultData, MOCK_SCENARIOS } from "@/mocks/demo-data";
 import { CONFIG } from "@/lib/config";
 
@@ -49,6 +50,8 @@ function AnalizContent() {
   const [reportReason, setReportReason] = useState("Para talebi");
   const [reportComment, setReportComment] = useState("");
   const [reportSuccess, setReportSuccess] = useState(false);
+  const [reportError, setReportError] = useState("");
+  const [isReporting, setIsReporting] = useState(false);
   const [showAiModal, setShowAiModal] = useState(false);
   const [apiKeyInput, setApiKeyInput] = useState("");
   const [hasApiKey, setHasApiKey] = useState(false);
@@ -171,17 +174,39 @@ function AnalizContent() {
   };
 
   const handleSubmitReport = async () => {
-    await ReportsService.submitReport({
-      analysisId: result?.id,
-      postingSnippet: inputText.substring(0, 150),
-      reason: `${reportReason}: ${reportComment}`.trim(),
-    });
-    setReportSuccess(true);
-    setTimeout(() => {
-      setShowReportModal(false);
-      setReportSuccess(false);
-      setReportComment("");
-    }, 1500);
+    setReportError("");
+    const currentUser = AuthService.getCurrentUser();
+    const snippet = (result?.posting_text || inputText || companyName || "Şüpheli ilan bildirimi").trim();
+
+    if (!snippet) {
+      setReportError("Bildirilecek ilan metni bulunamadı.");
+      return;
+    }
+
+    setIsReporting(true);
+    try {
+      const ok = await ReportsService.submitReport({
+        analysisId: result?.id,
+        postingSnippet: snippet.substring(0, 450),
+        reason: `${reportReason}${reportComment.trim() ? `: ${reportComment.trim()}` : ""}`,
+        userId: currentUser?.id,
+        userEmail: currentUser?.email,
+      });
+      if (!ok) {
+        setReportError("Bildirim kaydedilemedi. Lütfen tekrar deneyin.");
+        return;
+      }
+      setReportSuccess(true);
+      setTimeout(() => {
+        setShowReportModal(false);
+        setReportSuccess(false);
+        setReportComment("");
+      }, 1500);
+    } catch (err: any) {
+      setReportError(err?.message || "Bildirim sunucusuna ulaşılamadı. Lütfen tekrar deneyin.");
+    } finally {
+      setIsReporting(false);
+    }
   };
 
   return (
@@ -925,20 +950,31 @@ function AnalizContent() {
                     />
                   </div>
 
+                  {reportError && (
+                    <div className="p-2.5 rounded-xl bg-red-500/10 border border-red-500/30 text-red-400 text-[11px] font-semibold">
+                      {reportError}
+                    </div>
+                  )}
+
                   <div className="flex items-center justify-end gap-2 pt-2">
                     <button
                       type="button"
-                      onClick={() => setShowReportModal(false)}
-                      className="px-3 py-1.5 text-zinc-400 hover:text-white"
+                      disabled={isReporting}
+                      onClick={() => {
+                        setShowReportModal(false);
+                        setReportError("");
+                      }}
+                      className="px-3 py-1.5 text-zinc-400 hover:text-white cursor-pointer"
                     >
                       İptal
                     </button>
                     <button
                       type="button"
+                      disabled={isReporting}
                       onClick={handleSubmitReport}
-                      className="px-4 py-1.5 bg-red-600 text-white font-bold rounded-xl hover:bg-red-500"
+                      className="px-4 py-1.5 bg-red-600 text-white font-bold rounded-xl hover:bg-red-500 disabled:opacity-50 cursor-pointer"
                     >
-                      Bildirimi Gönder
+                      {isReporting ? "Gönderiliyor..." : "Bildirimi Gönder"}
                     </button>
                   </div>
                 </div>

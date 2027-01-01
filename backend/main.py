@@ -849,15 +849,40 @@ async def analyze_job_posting_image(
 @app.post("/api/v1/report")
 async def report_posting(payload: ReportRequest, db: Session = Depends(get_db)):
     """Şüpheli ilanı veritabanındaki moderatör kuyruğuna ekler."""
+    snippet = (payload.posting_snippet or "").strip()
+    reason = (payload.reason or "").strip()
+    if not snippet:
+        raise HTTPException(status_code=400, detail="Bildirilecek ilan metni boş olamaz.")
+    if not reason:
+        raise HTTPException(status_code=400, detail="Şikayet gerekçesi boş olamaz.")
+
+    valid_user_id = None
+    reporter_email = (payload.user_email or "").strip().lower() or None
+    if payload.user_id:
+        owner = db.query(DBUser).filter(DBUser.id == payload.user_id).first()
+        if owner:
+            valid_user_id = owner.id
+            reporter_email = reporter_email or owner.email
+    elif reporter_email:
+        owner = db.query(DBUser).filter(DBUser.email == reporter_email).first()
+        if owner:
+            valid_user_id = owner.id
+
+    valid_analysis_id = None
+    if payload.analysis_id:
+        existing_analysis = db.query(DBAnalysis).filter(DBAnalysis.id == payload.analysis_id).first()
+        if existing_analysis:
+            valid_analysis_id = existing_analysis.id
+
     report_id = str(uuid.uuid4())
     db_report = DBReport(
         id=report_id,
-        analysis_id=payload.analysis_id,
-        user_id=payload.user_id,
-        snippet=payload.posting_snippet[:200],
-        reason=payload.reason,
+        analysis_id=valid_analysis_id,
+        user_id=valid_user_id,
+        snippet=snippet[:500],
+        reason=reason,
         status="Pending",
-        reported_by_email=payload.user_id or "Kullanıcı"
+        reported_by_email=reporter_email or "Kayıtlı Kullanıcı"
     )
     db.add(db_report)
     db.commit()
@@ -866,6 +891,7 @@ async def report_posting(payload: ReportRequest, db: Session = Depends(get_db)):
         "success": True,
         "report_id": report_id,
         "status": "Pending",
+        "reported_by": db_report.reported_by_email,
         "message": "İlan inceleme için moderatör kuyruğuna alındı."
     }
 
